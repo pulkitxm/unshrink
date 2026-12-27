@@ -14,6 +14,11 @@ export interface MotionOptions {
   onRest?: () => void;
 }
 
+export interface Stopped {
+  values: number[];
+  velocity: number[];
+}
+
 const sampleTime = 1000 / 60;
 const maxSamples = 90;
 const criticalRest = 10;
@@ -52,7 +57,7 @@ export function animate(
   from: readonly number[],
   to: readonly number[],
   { frequency, bounce = 0, velocity = [], parts, onRest }: MotionOptions,
-): () => number[] {
+): () => Stopped {
   const duration = restTime(frequency, bounce);
   const valuesAt = (time: number): number[] =>
     time >= duration
@@ -92,6 +97,8 @@ export function animate(
     for (const animation of running) {
       animation.cancel();
     }
-    return valuesAt(time);
+    const values = valuesAt(time);
+    const ahead = valuesAt(time + 1);
+    return { values, velocity: values.map((value, i) => ((ahead[i] ?? value) - value) * 1000) };
   };
 }

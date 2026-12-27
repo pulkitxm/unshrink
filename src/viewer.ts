@@ -28,6 +28,7 @@ interface Slide {
   image: HTMLImageElement | undefined;
   loading: boolean;
   requested: boolean;
+  speed: Partial<Pose>;
   stop: () => Pose;
 }
 
@@ -116,6 +117,8 @@ export function openSession(
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const frequency = animation === "none" || duration <= 0 ? instant : restSpan / duration;
   const spring = reduced ? 0 : clamp(bounce, 0, 0.6);
+  const touch = matchMedia("(hover:none) and (pointer:coarse)").matches;
+  const captioned = options.captions !== false && items.some(({ caption }) => caption);
   const morphs = animation === "zoom" && !reduced;
   const slides = new Map<number, Slide>();
   const labels = labelsFor(options);
@@ -181,7 +184,13 @@ export function openSession(
     const edges =
       typeof padding === "number"
         ? { top: padding, right: padding, bottom: padding, left: padding }
-        : padding(width, height);
+        : { ...padding(width, height) };
+    if (options.thumbnails && count > 1) {
+      const room = touch ? 144 : 92;
+      const safe = Number.parseFloat(getComputedStyle(controls.root).paddingBottom) || 0;
+      edges.bottom = Math.max(edges.bottom, room + safe + (captioned ? 28 : 0));
+      edges.top = Math.max(edges.top, touch && height > width ? 72 : 0);
+    }
     const area = {
       width: Math.max(1, width - edges.left - edges.right),
       height: Math.max(1, height - edges.top - edges.bottom),
@@ -295,6 +304,7 @@ export function openSession(
       image: undefined,
       loading: false,
       requested: false,
+      speed: {},
       stop: () => slide.pose,
     };
     if (item.width && item.height) {
@@ -375,13 +385,15 @@ export function openSession(
   function settle(
     slide: Slide,
     target: Pose,
-    speed: Partial<Pose> = {},
+    speed?: Partial<Pose>,
     pace = settleFrequency,
     onRest?: () => void,
     springiness = 0,
   ): void {
     const { frame } = slide;
     const from = slide.stop();
+    const carried = slide.speed;
+    slide.speed = {};
     const parts: MotionPart[] = [
       { element: frame, property: "transform", css: (values) => transformOf(fromValues(values)) },
       {
@@ -410,7 +422,7 @@ export function openSession(
     const stop = animate(toValues(from), toValues(target), {
       frequency: pace,
       bounce: springiness,
-      velocity: toValues(speed),
+      velocity: toValues(speed ?? carried),
       parts,
       onRest: () => {
         slide.stop = () => slide.pose;
@@ -420,8 +432,13 @@ export function openSession(
       },
     });
     slide.stop = () => {
-      slide.pose = fromValues(stop());
-      slide.stop = () => slide.pose;
+      const { values, velocity } = stop();
+      slide.pose = fromValues(values);
+      slide.speed = fromValues(velocity);
+      slide.stop = () => {
+        slide.speed = {};
+        return slide.pose;
+      };
       paint(slide);
       return slide.pose;
     };
@@ -469,7 +486,7 @@ export function openSession(
   const zoomTo = (scale: number, point: Point = { x: 0, y: 0 }, pace = zoomFrequency): void => {
     const slide = active();
     const target = bounded(zoomAround(slide.pose, point, clamp(scale, 1, maxScale())));
-    settle(slide, home({ x: target.x, y: target.y, scale: target.scale }), {}, pace);
+    settle(slide, home({ x: target.x, y: target.y, scale: target.scale }), undefined, pace);
   };
   const toggleZoom = (point?: Point): void =>
     zoomTo(active().pose.scale > 1.01 ? 1 : tapScale(), point);
@@ -544,7 +561,7 @@ export function openSession(
     });
     stopTrack = () => {
       stopTrack = () => track;
-      setTrack(stop()[0] ?? current);
+      setTrack(stop().values[0] ?? current);
       return track;
     };
   };

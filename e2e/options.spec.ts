@@ -60,6 +60,23 @@ test("thumbnails show the current picture and jump to another", async ({ page })
   await expect(thumbs.nth(2)).toHaveAttribute("aria-current", "true");
 });
 
+test("thumbnails keep clear of the picture and of each other", async ({ page }) => {
+  await openWith(page, { thumbnails: true });
+  for (const index of [0, 2]) {
+    await page.evaluate((to) => {
+      (
+        globalThis as unknown as { viewers: Record<string, { go: (n: number) => void }> }
+      ).viewers.test?.go(to);
+    }, index);
+    await settled(page);
+    const picture = await activeFrame(page);
+    const strip = await page.locator(".unshrink-thumbs button").first().boundingBox();
+    const second = await page.locator(".unshrink-thumbs button").nth(1).boundingBox();
+    expect((strip?.y ?? 0) - picture.y - picture.height).toBeGreaterThanOrEqual(12);
+    expect((second?.x ?? 0) - (strip?.x ?? 0) - (strip?.width ?? 0)).toBeGreaterThanOrEqual(10);
+  }
+});
+
 test("the slideshow advances by itself and can be paused", async ({ page }) => {
   await openWith(page, { slideshow: 500, autoplay: true });
   await expect(page.locator(".unshrink-count")).toHaveText("2 / 8");
