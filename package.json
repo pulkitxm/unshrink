@@ -1,0 +1,55 @@
+{
+  "name": "unshrink",
+  "version": "0.1.0",
+  "description": "A tiny image lightbox where the picture on the page grows into the viewer. Pinch, swipe, drag, zoom. No dependencies, no stylesheet.",
+  "license": "MIT",
+  "author": "Pulkit",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/unshrink.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "lightbox",
+    "image",
+    "gallery",
+    "zoom",
+    "pinch-zoom",
+    "viewer",
+    "touch",
+    "swipe",
+    "photoswipe",
+    "modal"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pulkitxm/unshrink.git"
+  },
+  "homepage": "https://github.com/pulkitxm/unshrink#readme",
+  "bugs": "https://github.com/pulkitxm/unshrink/issues",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "size": "bun scripts/size.ts",
+    "dev": "bun run build && bun scripts/serve.ts",
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome check --write .",
+    "types": "tsc --noEmit",
+    "test": "bun test test",
+    "e2e": "playwright test",
+    "check": "bun run lint && bun run types && bun run test && bun run build && bun run size && bun run e2e",
+    "prepack": "bun run build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "^1.66.1",
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  }
+}

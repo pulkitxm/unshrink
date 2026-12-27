@@ -1,0 +1,764 @@
+import { button, type Controls, createControls, element, labelsFor } from "./controls.ts";
+import type { Extras } from "./extras.ts";
+import { clamp, fit, measure, type Point, rubberClamp, type Size } from "./geometry.ts";
+import { bindGestures, type Surface } from "./gestures.ts";
+import { toItems } from "./items.ts";
+import { animate, type MotionPart } from "./motion.ts";
+import {
+  clipPath,
+  cropPose,
+  fromValues,
+  isCropped,
+  type Pose,
+  rest,
+  toValues,
+  zoomAround,
+} from "./pose.ts";
+import { injectStyles } from "./styles.ts";
+import type { Action, Item, Options, Padding, Unshrink } from "./types.ts";
+
+interface Slide {
+  position: number;
+  item: Item;
+  frame: HTMLElement;
+  natural: Size;
+  size: Size;
+  center: Point;
+  pose: Pose;
+  image: HTMLImageElement | undefined;
+  loading: boolean;
+  requested: boolean;
+  stop: () => Pose;
+}
+
+export interface Session {
+  dialog: HTMLDialogElement;
+  index: () => number;
+  item: () => Item;
+  move: (delta: number) => void;
+  zoomTo: (scale: number) => void;
+  toggleZoom: () => void;
+  close: () => void;
+  finish: () => void;
+}
+
+interface SessionEvents {
+  onChange: () => void;
+  onFinish: () => void;
+  loadExtras: () => Promise<typeof import("./extras.ts")>;
+}
+
+const defaultGap = 24;
+const restSpan = 10_000;
+const presets = ["dark", "light", "blur", "glass", "ambient"];
+const roomySize = 600;
+const roomyPadding = 64;
+const contentSize = { width: 1280, height: 720 };
+const placeholderWait = 150;
+const instant = 1e6;
+const trackFrequency = 17;
+const zoomFrequency = 20;
+const settleFrequency = 22;
+
+function defaultPadding(width: number, height: number): Padding {
+  const value = Math.min(width, height) >= roomySize ? roomyPadding : 0;
+  return { top: value, right: value, bottom: value, left: value };
+}
+
+function wantsExtras(options: Options): boolean {
+  return Boolean(
+    options.backdrop === "ambient" ||
+      options.controlStyle === "glass" ||
+      options.thumbnails ||
+      options.slideshow ||
+      options.autoplay ||
+      options.hideControlsAfter,
+  );
+}
+
+function readyThumb(item: Item): HTMLImageElement | undefined {
+  const { thumb } = item;
+  return thumb instanceof HTMLImageElement && thumb.naturalWidth > 0 ? thumb : undefined;
+}
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+}
+
+export function prepare(): void {
+  injectStyles();
+}
+
+export function openSession(
+  viewer: Unshrink,
+  targets: readonly (Element | Item)[],
+  start: number,
+  options: Options,
+  events: SessionEvents,
+): Session {
+  const {
+    animation = "zoom",
+    transition = "slide",
+    backdrop: look = "dark",
+    controlStyle = "solid",
+    duration = 420,
+    bounce = 0,
+    gap = defaultGap,
+    loop = true,
+    preload = true,
+    padding = defaultPadding,
+    radius = 0,
+  } = options;
+  const items = toItems(targets, options.item);
+  const count = items.length;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const frequency = animation === "none" || duration <= 0 ? instant : restSpan / duration;
+  const spring = reduced ? 0 : clamp(bounce, 0, 0.6);
+  const morphs = animation === "zoom" && !reduced;
+  const slides = new Map<number, Slide>();
+  const labels = labelsFor(options);
+  const home = (changes?: Partial<Pose>): Pose => rest({ radius, ...changes });
+  let current = start;
+  let track = start;
+  let viewport: Size = { width: 0, height: 0 };
+  let stopTrack = (): number => track;
+  let extras: Extras | undefined;
+  let restoreThumb = (): void => {};
+  let closing = false;
+  let finished = false;
+  let zoomed = false;
+  let opened = (): void => {};
+  const settledOpen = new Promise<void>((resolve) => {
+    opened = resolve;
+  });
+
+  const dialog = document.createElement("dialog");
+  dialog.className = `unshrink ${options.className ?? ""}`.trim();
+  dialog.tabIndex = -1;
+  dialog.setAttribute("aria-label", labels.viewer);
+  dialog.dataset.controls = controlStyle;
+  const backdrop = element("bg");
+  const stage = element("stage");
+  const strip = element("strip");
+  stage.append(strip);
+  if (presets.includes(look)) {
+    dialog.dataset.backdrop = look;
+  } else {
+    backdrop.style.background = look;
+  }
+  const flag = (name: string, on?: boolean): void => {
+    dialog.classList.toggle(`unshrink-${name}`, on);
+  };
+
+  const wrap = (position: number): number => ((position % count) + count) % count;
+  const itemAt = (position: number): Item => items[wrap(position)] ?? {};
+  const step = (): number => viewport.width + gap;
+  const active = (): Slide => slides.get(current) ?? createSlide(current);
+
+  const transformOf = ({ x, y, scale }: Pose): string => `translate(${x}px,${y}px) scale(${scale})`;
+  const trackTransform = (value: number): string => `translate(${-value * step()}px)`;
+
+  const paint = ({ pose, frame, position }: Slide): void => {
+    frame.style.transform = transformOf(pose);
+    frame.style.clipPath = isCropped(pose) ? clipPath(pose) : "";
+    frame.style.opacity = String(clamp(pose.opacity, 0, 1));
+    if (position !== current) {
+      return;
+    }
+    backdrop.style.opacity = String(clamp(pose.backdrop, 0, 1));
+    const isZoomed = pose.scale > 1.01;
+    if (isZoomed !== zoomed && !closing) {
+      zoomed = isZoomed;
+      flag("zoomed", zoomed);
+      controls.zoomed(zoomed);
+    }
+  };
+
+  const layout = (slide: Slide): void => {
+    const { width, height } = viewport;
+    const edges =
+      typeof padding === "number"
+        ? { top: padding, right: padding, bottom: padding, left: padding }
+        : padding(width, height);
+    const area = {
+      width: Math.max(1, width - edges.left - edges.right),
+      height: Math.max(1, height - edges.top - edges.bottom),
+    };
+    slide.size = fit(slide.natural, area);
+    slide.center = { x: edges.left + area.width / 2, y: edges.top + area.height / 2 };
+    Object.assign(slide.frame.style, {
+      width: `${slide.size.width}px`,
+      height: `${slide.size.height}px`,
+      left: `${slide.position * step() + slide.center.x - slide.size.width / 2}px`,
+      top: `${slide.center.y - slide.size.height / 2}px`,
+    });
+  };
+
+  const sharpen = (slide: Slide): void => {
+    if (slide.image?.srcset) {
+      const wanted = Math.ceil(slide.size.width * slide.pose.scale);
+      if (wanted > (Number.parseFloat(slide.image.sizes) || 0)) {
+        slide.image.sizes = `${wanted}px`;
+      }
+    }
+  };
+
+  const setLoading = (slide: Slide, loading: boolean): void => {
+    slide.loading = loading;
+    if (slide.position === current) {
+      flag("loading", loading);
+    }
+  };
+
+  const adopt = (slide: Slide, image: HTMLImageElement): void => {
+    const { item, natural } = slide;
+    const measured = { width: image.naturalWidth, height: image.naturalHeight };
+    const declared = item.width && item.height ? { width: item.width, height: item.height } : null;
+    const actual = item.srcset && declared ? declared : measured;
+    if (!(actual.width && actual.height) || closing) {
+      return;
+    }
+    const before = slide.size.width * slide.pose.scale;
+    if (natural.width !== actual.width || natural.height !== actual.height) {
+      slide.natural = actual;
+      layout(slide);
+      const after = slide.size.width * slide.pose.scale;
+      if (Math.abs(after - before) > 1 && slide.pose.scale === 1) {
+        slide.pose = { ...slide.pose, scale: before / slide.size.width };
+        settle(slide, home());
+        return;
+      }
+    }
+    paint(slide);
+  };
+
+  const load = async (slide: Slide): Promise<void> => {
+    const { item, frame } = slide;
+    if (slide.requested || item.content) {
+      return;
+    }
+    slide.requested = true;
+    const placeholder = frame.querySelector("img");
+    const url = new URL(item.src ?? "", document.baseURI).href;
+    if (placeholder?.src === url && !item.srcset) {
+      placeholder.alt = item.alt ?? "";
+      await settledOpen;
+      adopt(slide, placeholder);
+      return;
+    }
+    setLoading(slide, true);
+    const image = new Image();
+    slide.image = image;
+    image.alt = item.alt ?? "";
+    image.decoding = "async";
+    image.fetchPriority = slide.position === current ? "high" : "low";
+    const loaded = new Promise<boolean>((resolve) => {
+      image.onload = () => resolve(true);
+      image.onerror = () => resolve(false);
+    });
+    if (item.srcset) {
+      sharpen(Object.assign(slide, { image: Object.assign(image, { srcset: item.srcset }) }));
+    }
+    image.src = url;
+    const succeeded = await loaded;
+    if (succeeded) {
+      await image.decode().catch(() => {});
+    }
+    await settledOpen;
+    setLoading(slide, false);
+    if (!succeeded) {
+      const message = element("error");
+      message.setAttribute("role", "alert");
+      message.textContent = labels.error;
+      frame.replaceChildren(message);
+      return;
+    }
+    adopt(slide, image);
+    frame.append(image);
+    requestAnimationFrame(() => requestAnimationFrame(() => placeholder?.remove()));
+  };
+
+  function createSlide(position: number): Slide {
+    const item = itemAt(position);
+    const frame = element("frame");
+    const thumb = readyThumb(item);
+    const slide: Slide = {
+      position,
+      item,
+      frame,
+      natural: { width: viewport.width, height: viewport.height },
+      size: { width: 1, height: 1 },
+      center: { x: 0, y: 0 },
+      pose: home(),
+      image: undefined,
+      loading: false,
+      requested: false,
+      stop: () => slide.pose,
+    };
+    if (item.width && item.height) {
+      slide.natural = { width: item.width, height: item.height };
+    } else if (item.content) {
+      slide.natural = contentSize;
+    } else if (thumb) {
+      const enlarge = 1e4 / thumb.naturalWidth;
+      slide.natural = {
+        width: thumb.naturalWidth * enlarge,
+        height: thumb.naturalHeight * enlarge,
+      };
+    }
+    if (item.content) {
+      frame.classList.add("unshrink-content");
+      frame.append(typeof item.content === "function" ? item.content() : item.content);
+    } else if (thumb) {
+      const placeholder = new Image();
+      placeholder.crossOrigin = thumb.crossOrigin;
+      placeholder.decoding = "sync";
+      placeholder.alt = "";
+      placeholder.src = thumb.currentSrc || thumb.src;
+      frame.append(placeholder);
+    }
+    slides.set(position, slide);
+    layout(slide);
+    strip.append(frame);
+    paint(slide);
+    return slide;
+  }
+
+  const fill = (): void => {
+    for (const position of [current, current - 1, current + 1]) {
+      const reachable = loop ? count > 1 : position >= 0 && position < count;
+      if (!slides.has(position) && (position === current || reachable)) {
+        createSlide(position);
+      }
+    }
+    for (const [position, { frame, loading }] of slides) {
+      frame.toggleAttribute("inert", position !== current);
+      if (position === current) {
+        flag("loading", loading);
+      }
+    }
+  };
+
+  const prune = (): void => {
+    for (const [position, slide] of slides) {
+      if (Math.abs(position - current) > 1) {
+        slide.stop();
+        slide.frame.remove();
+        slides.delete(position);
+      } else if (position !== current) {
+        slide.stop();
+        slide.pose = home();
+        paint(slide);
+      }
+    }
+  };
+
+  const conceal = (): void => {
+    restoreThumb();
+    restoreThumb = () => {};
+    const { thumb } = itemAt(current);
+    if (!morphs || !(thumb instanceof HTMLElement || thumb instanceof SVGElement)) {
+      return;
+    }
+    const { visibility, transition } = thumb.style;
+    thumb.style.transition = "none";
+    thumb.style.visibility = "hidden";
+    restoreThumb = () => {
+      thumb.style.visibility = visibility;
+      thumb.getBoundingClientRect();
+      thumb.style.transition = transition;
+    };
+  };
+
+  function settle(
+    slide: Slide,
+    target: Pose,
+    speed: Partial<Pose> = {},
+    pace = settleFrequency,
+    onRest?: () => void,
+    springiness = 0,
+  ): void {
+    const { frame } = slide;
+    const from = slide.stop();
+    const parts: MotionPart[] = [
+      { element: frame, property: "transform", css: (values) => transformOf(fromValues(values)) },
+      {
+        element: frame,
+        property: "opacity",
+        css: (values) => String(clamp(fromValues(values).opacity, 0, 1)),
+      },
+    ];
+    if (slide.position === current) {
+      parts.push({
+        element: backdrop,
+        property: "opacity",
+        css: (values) => String(clamp(fromValues(values).backdrop, 0, 1)),
+      });
+    }
+    if (isCropped(from) || isCropped(target)) {
+      parts.push({
+        element: frame,
+        property: "clipPath",
+        css: (values) => clipPath(fromValues(values)),
+      });
+    }
+    slide.pose = target;
+    paint(slide);
+    flag("moving", true);
+    const stop = animate(toValues(from), toValues(target), {
+      frequency: pace,
+      bounce: springiness,
+      velocity: toValues(speed),
+      parts,
+      onRest: () => {
+        slide.stop = () => slide.pose;
+        flag("moving", false);
+        sharpen(slide);
+        onRest?.();
+      },
+    });
+    slide.stop = () => {
+      slide.pose = fromValues(stop());
+      slide.stop = () => slide.pose;
+      paint(slide);
+      return slide.pose;
+    };
+  }
+
+  const heroPose = (slide: Slide): Pose | undefined => {
+    const { thumb } = slide.item;
+    if (
+      !(morphs && thumb?.isConnected) ||
+      (thumb instanceof HTMLImageElement && !readyThumb(slide.item))
+    ) {
+      return;
+    }
+    const ratio = slide.size.width / slide.size.height;
+    const crop = measure(thumb, ratio, viewport);
+    return crop && cropPose(crop, slide.size, slide.center);
+  };
+
+  const bounded = (pose: Pose, soft = false): Pose => {
+    const { size, center } = active();
+    const axis = (value: number, length: number, room: number, middle: number): number => {
+      const limit = Math.max(0, (length * pose.scale - room) / 2);
+      const shift = limit > 0 ? room / 2 - middle : 0;
+      return (
+        shift +
+        (soft ? rubberClamp(value - shift, limit, room) : clamp(value - shift, -limit, limit))
+      );
+    };
+    return {
+      ...pose,
+      x: axis(pose.x, size.width, viewport.width, center.x),
+      y: axis(pose.y, size.height, viewport.height, center.y),
+    };
+  };
+
+  const naturalScale = (): number => {
+    const { natural, size } = active();
+    return natural.width / size.width;
+  };
+  const maxScale = (): number =>
+    active().item.content ? 1 : (options.maxZoom ?? clamp(naturalScale() * 1.5, 4, 12));
+  const tapScale = (): number =>
+    Math.min(options.tapZoom ?? clamp(naturalScale(), 2, 3), maxScale());
+
+  const zoomTo = (scale: number, point: Point = { x: 0, y: 0 }, pace = zoomFrequency): void => {
+    const slide = active();
+    const target = bounded(zoomAround(slide.pose, point, clamp(scale, 1, maxScale())));
+    settle(slide, home({ x: target.x, y: target.y, scale: target.scale }), {}, pace);
+  };
+  const toggleZoom = (point?: Point): void =>
+    zoomTo(active().pose.scale > 1.01 ? 1 : tapScale(), point);
+
+  const act = (action: Action, point: Point): void => {
+    if (typeof action === "function") {
+      action(viewer);
+    } else if (action === "zoom" && !active().item.content) {
+      toggleZoom(point);
+    } else if (action === "close") {
+      close();
+    } else if (action === "next") {
+      move(1);
+    } else if (action === "controls") {
+      flag("bare");
+    }
+  };
+
+  const loadNearby = (): void => {
+    load(active());
+    if (!preload) {
+      return;
+    }
+    settledOpen.then(() => {
+      for (const slide of slides.values()) {
+        load(slide);
+      }
+    });
+  };
+
+  const move = (delta: number, velocity = 0): void => {
+    if (closing) {
+      return;
+    }
+    const target = loop && count > 1 ? current + delta : clamp(current + delta, 0, count - 1);
+    const from = stopTrack();
+    const previous = slides.get(current);
+    const glides = transition === "slide" || velocity !== 0 || Math.abs(from - current) > 0.001;
+    if (target !== current) {
+      track = Math.abs(target - current) > 1 ? target - Math.sign(delta) : from;
+      current = target;
+      fill();
+      conceal();
+      loadNearby();
+      controls.update(itemAt(current), wrap(current));
+      extras?.update(wrap(current));
+      events.onChange();
+      if (!glides) {
+        setTrack(current);
+        if (transition === "fade") {
+          crossfade(previous);
+        }
+        return;
+      }
+    } else {
+      track = from;
+    }
+    const start = track;
+    setTrack(current);
+    flag("moving", true);
+    const stop = animate([start], [current], {
+      frequency: reduced ? instant : trackFrequency,
+      velocity: [velocity],
+      parts: [
+        { element: strip, property: "transform", css: ([value = 0]) => trackTransform(value) },
+      ],
+      onRest: () => {
+        stopTrack = () => track;
+        flag("moving", false);
+        prune();
+      },
+    });
+    stopTrack = () => {
+      stopTrack = () => track;
+      setTrack(stop()[0] ?? current);
+      return track;
+    };
+  };
+
+  const crossfade = (previous: Slide | undefined): void => {
+    if (previous) {
+      previous.stop();
+      previous.pose = { ...previous.pose, x: (current - previous.position) * step() };
+      settle(previous, { ...previous.pose, opacity: 0 }, {}, trackFrequency, prune);
+    }
+    const slide = active();
+    slide.stop();
+    slide.pose = home({ opacity: 0 });
+    settle(slide, home(), {}, trackFrequency);
+  };
+
+  const setTrack = (value: number): void => {
+    track = value;
+    strip.style.transform = trackTransform(value);
+  };
+
+  const finish = (): void => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    closing = true;
+    stopTrack();
+    for (const slide of slides.values()) {
+      slide.stop();
+    }
+    opened();
+    unbind();
+    extras?.destroy();
+    resizes.disconnect();
+    removeEventListener("popstate", onPopState);
+    restoreThumb();
+    dialog.close();
+    dialog.remove();
+    if (inHistory) {
+      history.back();
+    }
+    events.onFinish();
+  };
+
+  const close = (speed: Partial<Pose> = {}): void => {
+    if (closing) {
+      return;
+    }
+    closing = true;
+    flag("on", false);
+    flag("loading", false);
+    stopTrack();
+    const slide = active();
+    const held = slide.stop();
+    slide.pose = { ...held, x: held.x + (current - track) * step() };
+    setTrack(current);
+    for (const other of slides.values()) {
+      if (other !== slide) {
+        other.stop();
+        other.frame.style.visibility = "hidden";
+      }
+    }
+    const { pose } = slide;
+    const away = home({
+      x: pose.x,
+      y: pose.y + Math.sign(speed.y ?? 0) * 80,
+      scale: reduced ? pose.scale : pose.scale * 0.92,
+      backdrop: 0,
+      opacity: 0,
+    });
+    const target = heroPose(slide);
+    if (!target) {
+      restoreThumb();
+      restoreThumb = () => {};
+    }
+    settle(slide, target ?? away, target ? speed : {}, frequency, finish);
+  };
+
+  const surface: Surface = {
+    dialog,
+    stage,
+    count,
+    flag,
+    bounded,
+    maxScale,
+    step,
+    move,
+    close,
+    zoomTo,
+    act,
+    home,
+    setTrack,
+    openedAt: performance.now(),
+    viewport: () => viewport,
+    center: () => active().center,
+    pose: () => active().pose,
+    position: () => current,
+    track: () => track,
+    isClosing: () => closing,
+    setPose: (pose) => {
+      const slide = active();
+      slide.pose = pose;
+      paint(slide);
+    },
+    settle: (pose, speed, pace) => settle(active(), pose, speed, pace),
+    halt: () => {
+      active().stop();
+      stopTrack();
+      opened();
+    },
+    hits: ({ x, y }) => {
+      const box = active().frame.getBoundingClientRect();
+      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    },
+  };
+
+  const resize = (): void => {
+    const { clientWidth: width, clientHeight: height } = dialog;
+    if (closing || (width === viewport.width && height === viewport.height)) {
+      return;
+    }
+    viewport = { width, height };
+    setTrack(stopTrack());
+    setTrack(current);
+    for (const slide of slides.values()) {
+      slide.stop();
+      slide.pose = home();
+      layout(slide);
+      paint(slide);
+    }
+    opened();
+  };
+
+  let inHistory = false;
+  const onPopState = (): void => {
+    inHistory = false;
+    close();
+  };
+
+  const controls: Controls = createControls(viewer, options, count);
+  const unbind = bindGestures(surface, options);
+  const resizes = new ResizeObserver(resize);
+  dialog.append(backdrop, stage, element("busy"), controls.root);
+  if (wantsExtras(options)) {
+    events.loadExtras().then(({ createExtras }) => {
+      if (!finished) {
+        const { root, tools } = controls;
+        extras = createExtras({
+          viewer,
+          dialog,
+          backdrop,
+          root,
+          tools,
+          items,
+          options,
+          labels,
+          button,
+        });
+        extras.update(wrap(current));
+      }
+    });
+  }
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
+  });
+  dialog.addEventListener("close", finish);
+  document.body.append(dialog);
+  dialog.showModal();
+  dialog.focus({ preventScroll: true });
+  viewport = { width: dialog.clientWidth, height: dialog.clientHeight };
+  if (options.history) {
+    history.pushState(history.state, "");
+    inHistory = true;
+    addEventListener("popstate", onPopState);
+  }
+
+  const reveal = async (): Promise<void> => {
+    setTrack(current);
+    const slide = createSlide(current);
+    controls.update(slide.item, wrap(current));
+    slide.pose = rest({ opacity: 0, backdrop: 0 });
+    paint(slide);
+    const placeholder = slide.frame.querySelector("img");
+    load(slide);
+    if (placeholder && !placeholder.complete) {
+      await Promise.race([placeholder.decode().catch(() => {}), wait(placeholderWait)]);
+    }
+    if (closing) {
+      return;
+    }
+    slide.pose = heroPose(slide) ?? rest({ scale: reduced ? 1 : 0.94, backdrop: 0, opacity: 0 });
+    paint(slide);
+    conceal();
+    flag("on", true);
+    settle(slide, home(), {}, frequency, opened, spring);
+    await settledOpen;
+    if (!closing) {
+      resizes.observe(dialog);
+      fill();
+      loadNearby();
+    }
+  };
+  reveal();
+
+  return {
+    dialog,
+    index: () => wrap(current),
+    item: () => itemAt(current),
+    move: (delta) => move(delta),
+    zoomTo: (scale) => zoomTo(scale),
+    toggleZoom: () => toggleZoom(),
+    close: () => close(),
+    finish,
+  };
+}

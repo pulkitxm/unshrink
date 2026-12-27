@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>unshrink</title>
+    <meta name="description" content="A tiny image lightbox where the picture on the page grows into the viewer." />
+    <style>
+      :root { color-scheme: light dark; --ink: light-dark(#17171a, #f1f0ec); --soft: light-dark(#6b6a72, #9d9ba4); --paper: light-dark(#f6f4ef, #131316); }
+      * { box-sizing: border-box; }
+      body { margin: 0 auto; max-width: 1080px; padding: max(48px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 96px max(20px, env(safe-area-inset-left)); background: var(--paper); color: var(--ink); font: 17px/1.6 system-ui, sans-serif; }
+      h1 { margin: 0; font-size: clamp(44px, 10vw, 88px); line-height: 1; letter-spacing: -0.045em; }
+      h2 { margin: 72px 0 4px; font-size: 21px; letter-spacing: -0.01em; }
+      p { margin: 8px 0 20px; max-width: 34em; color: var(--soft); }
+      a, button { color: inherit; }
+      img { display: block; max-width: 100%; }
+      figure img { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--soft); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+      .grid a { display: block; }
+      .grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px; }
+      .row { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+      .avatar { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; }
+      .strip { display: flex; gap: 12px; overflow-x: auto; border-radius: 18px; scroll-snap-type: x mandatory; }
+      .strip a { flex: 0 0 min(72%, 420px); scroll-snap-align: start; }
+      .strip img { width: 100%; height: 260px; object-fit: cover; }
+      figure { margin: 0; }
+      figcaption { margin-top: 8px; color: var(--soft); font-size: 14px; }
+      form { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 0 0 20px; font-size: 15px; }
+      label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+      select { min-height: 36px; padding: 0 8px; border: 1px solid var(--soft); border-radius: 8px; background: var(--paper); color: inherit; font: inherit; }
+      .open { padding: 12px 20px; border: 1px solid var(--soft); border-radius: 99px; background: none; font: inherit; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <h1>unshrink</h1>
+    <p>Tap a picture. It grows out of the page, and goes back where it came from.</p>
+
+    <h2>Cropped grid</h2>
+    <p>Square crops open to their full shape. Swipe, pinch, double tap, or pull down to close.</p>
+    <form id="look">
+      <label>Backdrop
+        <select name="backdrop">
+          <option>dark</option>
+          <option>light</option>
+          <option>blur</option>
+          <option>glass</option>
+          <option>ambient</option>
+          <option value="#4a0008">blood red</option>
+        </select>
+      </label>
+      <label>Buttons
+        <select name="controlStyle">
+          <option>solid</option>
+          <option>glass</option>
+          <option>plain</option>
+        </select>
+      </label>
+      <label>Between pictures
+        <select name="transition">
+          <option>slide</option>
+          <option>fade</option>
+          <option>none</option>
+        </select>
+      </label>
+      <label><input type="checkbox" name="thumbnails" /> Thumbnails</label>
+      <label><input type="checkbox" name="slideshow" /> Slideshow</label>
+      <label><input type="checkbox" name="bounce" /> Bounce</label>
+      <label><input type="checkbox" name="radius" /> Round corners</label>
+    </form>
+    <div class="grid" id="grid"></div>
+
+    <h2>Any shape</h2>
+    <p>Round corners and circles open and close cleanly.</p>
+    <div class="row">
+      <a href="images/night.webp" data-avatar><img class="avatar" src="images/night-small.webp" alt="Night hills" /></a>
+    </div>
+
+    <h2>Inside a scrolling strip</h2>
+    <p>Pictures cut off by a scroll area return to exactly the part you can see.</p>
+    <div class="strip" id="strip"></div>
+
+    <h2>With a caption</h2>
+    <p>Captions come from the figure.</p>
+    <figure>
+      <a href="images/pine.webp" data-figure><img src="images/pine-small.webp" width="1138" height="640" alt="Pine ridge" /></a>
+      <figcaption>Six ridges, each a little closer than the last.</figcaption>
+    </figure>
+
+    <h2>From code</h2>
+    <p>No thumbnail needed. Open any list of images, or your own elements.</p>
+    <button class="open" type="button" id="code">Open three images</button>
+
+    <script type="module">
+      import { unshrink } from "../dist/unshrink.js";
+
+      const names = [["dawn", 2400, 1600], ["fjord", 2400, 1600], ["dune", 1600, 2200], ["pine", 2400, 1350], ["night", 1800, 1800], ["coral", 2400, 1000], ["mist", 1500, 2100], ["ember", 2400, 1600]];
+      const link = ([name, width, height]) => `<a href="images/${name}.webp" data-width="${width}" data-height="${height}"><img src="images/${name}-small.webp" alt="${name}" /></a>`;
+      grid.innerHTML = names.map(link).join("");
+      strip.innerHTML = names.slice(0, 5).reverse().map(link).join("");
+
+      const viewers = {
+        grid: unshrink("#grid a"),
+        avatar: unshrink("[data-avatar]"),
+        strip: unshrink("#strip a", { loop: false }),
+        figure: unshrink("[data-figure]"),
+        code: unshrink([
+          { src: "images/coral.webp", alt: "Coral", caption: "Opened from code" },
+          { src: "images/mist.webp", alt: "Mist" },
+          { src: "images/ember.webp", alt: "Ember" },
+        ]),
+      };
+      look.addEventListener("change", () => {
+        const chosen = new FormData(look);
+        viewers.grid.destroy();
+        viewers.grid = unshrink("#grid a", {
+          backdrop: chosen.get("backdrop"),
+          controlStyle: chosen.get("controlStyle"),
+          transition: chosen.get("transition"),
+          thumbnails: chosen.has("thumbnails"),
+          bounce: chosen.has("bounce") ? 0.3 : 0,
+          radius: chosen.has("radius") ? 18 : 0,
+          ...(chosen.has("slideshow") && { slideshow: 3000 }),
+        });
+      });
+      code.addEventListener("click", () => viewers.code.open());
+      globalThis.viewers = viewers;
+    </script>
+  </body>
+</html>
