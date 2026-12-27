@@ -1,14 +1,14 @@
 {
   "measuredAt": "2026-12-27",
   "chromium": "161.0.8219.4",
-  "machine": "GitHub Actions, AMD EPYC 9V74 80-Core Processor, 4 cores",
+  "machine": "GitHub Actions, AMD EPYC 9V45 96-Core Processor, 4 cores",
   "slowdown": 4,
   "rounds": 15,
   "emptyPage": {
     "load": {
-      "median": 36.6,
-      "low": 35.6,
-      "high": 37.8
+      "median": 33.4,
+      "low": 30.1,
+      "high": 34.1
     },
     "initialBytes": {
       "median": 20,
@@ -26,17 +26,17 @@
       "id": "unshrink",
       "name": "unshrink",
       "license": "MIT",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "results": {
         "load": {
-          "median": 39.9,
-          "low": 37.9,
-          "high": 42.1
+          "median": 34.8,
+          "low": 34.3,
+          "high": 36.5
         },
         "initialBytes": {
-          "median": 1361,
-          "low": 1361,
-          "high": 1361
+          "median": 1359,
+          "low": 1359,
+          "high": 1359
         },
         "initialRequests": {
           "median": 1,
@@ -44,34 +44,34 @@
           "high": 1
         },
         "open": {
-          "median": 78.8,
-          "low": 77.7,
-          "high": 82.1
+          "median": 79.9,
+          "low": 68.7,
+          "high": 86.1
         },
         "totalBytes": {
-          "median": 14247,
-          "low": 14247,
-          "high": 14247
+          "median": 14276,
+          "low": 14276,
+          "high": 14276
         },
         "idle": {
-          "median": 0.4,
+          "median": 0.2,
           "low": 0.2,
-          "high": 0.6
+          "high": 0.4
         },
         "next": {
-          "median": 24.8,
-          "low": 24.2,
-          "high": 25.9
+          "median": 25.8,
+          "low": 23.5,
+          "high": 27.2
         },
         "close": {
-          "median": 33.7,
+          "median": 33.1,
           "low": 31.4,
-          "high": 34.1
+          "high": 35.2
         },
         "response": {
-          "median": 48,
-          "low": 44,
-          "high": 48
+          "median": 40,
+          "low": 32,
+          "high": 40
         }
       }
     },
@@ -82,9 +82,9 @@
       "version": "5.4.4",
       "results": {
         "load": {
-          "median": 41.4,
-          "low": 39.9,
-          "high": 43.1
+          "median": 35.3,
+          "low": 33,
+          "high": 38.4
         },
         "initialBytes": {
           "median": 6389,
@@ -97,9 +97,9 @@
           "high": 2
         },
         "open": {
-          "median": 74.2,
-          "low": 70.9,
-          "high": 76.7
+          "median": 69.7,
+          "low": 64.3,
+          "high": 78.4
         },
         "totalBytes": {
           "median": 23562,
@@ -108,23 +108,23 @@
         },
         "idle": {
           "median": 4.4,
-          "low": 4.1,
-          "high": 4.9
+          "low": 3.3,
+          "high": 6.3
         },
         "next": {
-          "median": 15.5,
-          "low": 14.8,
-          "high": 16.3
+          "median": 15.7,
+          "low": 14.6,
+          "high": 16.4
         },
         "close": {
-          "median": 17.6,
-          "low": 16.4,
-          "high": 19.1
+          "median": 20.4,
+          "low": 13.4,
+          "high": 22.2
         },
         "response": {
-          "median": 40,
-          "low": 32,
-          "high": 44
+          "median": 32,
+          "low": 28,
+          "high": 32
         }
       }
     },
@@ -135,9 +135,9 @@
       "version": "1.15.2",
       "results": {
         "load": {
-          "median": 45.5,
-          "low": 43.5,
-          "high": 46.8
+          "median": 41.3,
+          "low": 38.3,
+          "high": 43.6
         },
         "initialBytes": {
           "median": 18947,
@@ -150,9 +150,9 @@
           "high": 2
         },
         "open": {
-          "median": 94.1,
-          "low": 92.5,
-          "high": 96.5
+          "median": 111.6,
+          "low": 77.3,
+          "high": 119.9
         },
         "totalBytes": {
           "median": 18947,
@@ -160,23 +160,23 @@
           "high": 18947
         },
         "idle": {
-          "median": 0.4,
+          "median": 0.5,
           "low": 0.2,
-          "high": 0.6
+          "high": 0.8
         },
         "next": {
-          "median": 45.9,
-          "low": 44.6,
-          "high": 47.2
+          "median": 48.1,
+          "low": 39.8,
+          "high": 60.1
         },
         "close": {
-          "median": 37.9,
-          "low": 36.3,
-          "high": 39.7
+          "median": 33.2,
+          "low": 25.9,
+          "high": 43.5
         },
         "response": {
           "median": 32,
-          "low": 32,
+          "low": 24,
           "high": 32
         }
       }
@@ -188,9 +188,9 @@
       "version": "3.3.1",
       "results": {
         "load": {
-          "median": 48.4,
-          "low": 47.2,
-          "high": 49.4
+          "median": 44.2,
+          "low": 41.5,
+          "high": 45.3
         },
         "initialBytes": {
           "median": 18057,
@@ -203,9 +203,9 @@
           "high": 2
         },
         "open": {
-          "median": 43.2,
-          "low": 42.8,
-          "high": 45.5
+          "median": 41.4,
+          "low": 35.2,
+          "high": 46.3
         },
         "totalBytes": {
           "median": 18057,
@@ -215,22 +215,22 @@
         "idle": {
           "median": 0.2,
           "low": 0.2,
-          "high": 0.5
+          "high": 0.4
         },
         "next": {
-          "median": 49.1,
-          "low": 46,
-          "high": 50.7
+          "median": 44.3,
+          "low": 39.1,
+          "high": 53.8
         },
         "close": {
-          "median": 13.4,
-          "low": 12.6,
-          "high": 15.8
+          "median": 13.1,
+          "low": 11.5,
+          "high": 15.5
         },
         "response": {
-          "median": 40,
+          "median": 32,
           "low": 32,
-          "high": 40
+          "high": 36
         }
       }
     },
@@ -241,9 +241,9 @@
       "version": "3.0.0",
       "results": {
         "load": {
-          "median": 61.2,
-          "low": 59,
-          "high": 63.7
+          "median": 52.3,
+          "low": 47.9,
+          "high": 55.9
         },
         "initialBytes": {
           "median": 32653,
@@ -256,9 +256,9 @@
           "high": 2
         },
         "open": {
-          "median": 98,
-          "low": 95.1,
-          "high": 99.2
+          "median": 101.2,
+          "low": 87.2,
+          "high": 112.6
         },
         "totalBytes": {
           "median": 32653,
@@ -266,23 +266,23 @@
           "high": 32653
         },
         "idle": {
-          "median": 3.2,
-          "low": 3,
-          "high": 3.5
+          "median": 3,
+          "low": 1.9,
+          "high": 3.9
         },
         "next": {
-          "median": 28.4,
-          "low": 26.9,
-          "high": 29.2
+          "median": 28.5,
+          "low": 24.8,
+          "high": 32.4
         },
         "close": {
-          "median": 27,
-          "low": 26,
-          "high": 28.7
+          "median": 22.8,
+          "low": 20.8,
+          "high": 30.6
         },
         "response": {
           "median": 32,
-          "low": 32,
+          "low": 28,
           "high": 32
         }
       }
@@ -294,9 +294,9 @@
       "version": "6.1.15",
       "results": {
         "load": {
-          "median": 43.6,
-          "low": 42.1,
-          "high": 47.3
+          "median": 38.2,
+          "low": 35.9,
+          "high": 42.1
         },
         "initialBytes": {
           "median": 44824,
@@ -309,9 +309,9 @@
           "high": 2
         },
         "open": {
-          "median": 144.2,
-          "low": 143.2,
-          "high": 146.8
+          "median": 124.8,
+          "low": 113,
+          "high": 136.2
         },
         "totalBytes": {
           "median": 44824,
@@ -319,24 +319,24 @@
           "high": 44824
         },
         "idle": {
-          "median": 0.4,
-          "low": 0.1,
-          "high": 0.6
+          "median": 0.3,
+          "low": 0.2,
+          "high": 0.4
         },
         "next": {
-          "median": 71.2,
-          "low": 68,
-          "high": 72
+          "median": 63.9,
+          "low": 57.4,
+          "high": 81.3
         },
         "close": {
-          "median": 30.5,
-          "low": 30.2,
-          "high": 32.1
+          "median": 29.7,
+          "low": 26.5,
+          "high": 32.7
         },
         "response": {
-          "median": 88,
-          "low": 88,
-          "high": 88
+          "median": 72,
+          "low": 72,
+          "high": 80
         }
       }
     }

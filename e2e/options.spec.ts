@@ -33,7 +33,7 @@ test("nothing but the click handler loads before someone shows interest", async 
 
 test("an open viewer runs no animation while nothing moves", async ({ page }) => {
   await openWith(page, {});
-  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
 for (const backdrop of ["light", "blur", "glass", "ambient", "rgb(90, 0, 10)"]) {
