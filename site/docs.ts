@@ -40,7 +40,7 @@ export async function docs(): Promise<Page> {
 <nav class="contents" aria-label="On this page">${contents}</nav>
 <div class="prose">
 <h1>Docs</h1>
-<p>Everything unshrink can do, on one page. To see an option before you read about it, try <a href="/playground/">the playground</a>.</p>
+<p class="lead">Everything unshrink can do, on one page. To see an option before you read about it, try <a href="/playground/">the playground</a>.</p>
 ${html}
 </div>
 </div>`,

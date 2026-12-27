@@ -561,7 +561,8 @@ dd {
   max-width: none;
   font-size: clamp(32px, 4vw, 44px);
 }
-.page-head p {
+.page-head p,
+.prose .lead {
   max-width: 43rem;
   margin: 0;
   color: var(--muted-foreground);
