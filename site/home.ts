@@ -65,7 +65,7 @@ export async function home(version: string): Promise<Page> {
 ${tabs("Package manager", installs.map(([name, line], at) => `<button class="tab" type="button" data-install="${line}" aria-pressed="${at === 0}">${name}</button>`).join(""))}
 <div class="command"><code data-command>${installs[0][1]}</code>${copyButton("[data-command]")}</div>
 </div>
-<div class="actions"><a class="button primary" href="/docs/">Read the docs</a><a class="button" href="/playground/">Open the playground</a></div>
+<div class="actions"><a class="button primary" href="/docs">Read the docs</a><a class="button" href="/playground">Open the playground</a></div>
 <p class="release"><a href="${repository}/releases">unshrink ${version}</a>, MIT licensed, <a href="${repository}">source on GitHub</a></p>
 </div>
 <div>
@@ -79,7 +79,7 @@ ${gallery()}
 
 <section class="wrap section" aria-labelledby="size-title">
 <div class="section-head"><h2 id="size-title">Small before, small after</h2>
-<p>${summary()} <a href="/benchmarks/">The full benchmarks</a> show every number.</p></div>
+<p>${summary()} <a href="/benchmarks">The full benchmarks</a> show every number.</p></div>
 <div class="charts">${sizes.map(chart).join("")}</div>
 </section>
 
@@ -102,15 +102,15 @@ ${await snippet("cdn", cdn, "html")}
 <div class="section-head"><h2 id="more-title">Keep going</h2></div>
 ${rows([
   [
-    '<a href="/playground/">Playground</a>',
+    '<a href="/playground">Playground</a>',
     "Change the options, try them on a gallery and copy the code.",
   ],
-  ['<a href="/docs/">Docs</a>', "Every option, target, method and colour."],
+  ['<a href="/docs">Docs</a>', "Every option, target, method and colour."],
   [
-    '<a href="/benchmarks/">Benchmarks</a>',
+    '<a href="/benchmarks">Benchmarks</a>',
     "Size and speed next to the other lightboxes, and how it was measured.",
   ],
-  ['<a href="/gestures/">Gestures</a>', "What fingers, trackpads, mice and keys do."],
+  ['<a href="/gestures">Gestures</a>', "What fingers, trackpads, mice and keys do."],
 ])}
 </section>`,
   };

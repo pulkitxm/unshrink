@@ -46,11 +46,11 @@ const missing: Page = {
   title: "Page not found: unshrink",
   description: "There is no page at this address.",
   head: '<meta name="robots" content="noindex">',
-  body: `<section class="wrap page-head"><h1>No picture here</h1><p>There is no page at this address. It may have moved.</p><div class="actions"><a class="button primary" href="/">Go home</a><a class="button" href="/docs/">Read the docs</a></div></section>`,
+  body: `<section class="wrap page-head"><h1>No picture here</h1><p>There is no page at this address. It may have moved.</p><div class="actions"><a class="button primary" href="/">Go home</a><a class="button" href="/docs">Read the docs</a></div></section>`,
 };
 const pages = [await home(version), playground, await docs(), await benchmarks(), gestures];
 for (const page of pages) {
-  await Bun.write(`${out}${page.path}index.html`, render(page, assets));
+  await Bun.write(`${out}${page.path === "/" ? "/index" : page.path}.html`, render(page, assets));
 }
 await Bun.write(`${out}/404.html`, render(missing, assets));
 await Bun.write(`${out}/sitemap.xml`, sitemap(pages));

@@ -70,7 +70,7 @@ const devices: [string, string, string, [string, string][]][] = [
 ];
 
 export const gestures: Page = {
-  path: "/gestures/",
+  path: "/gestures",
   title: "unshrink gestures: touch, trackpad, mouse and keyboard",
   description:
     "What swipes, pinches, trackpads, mice and keys do in unshrink, with a gallery to try them on.",
@@ -95,5 +95,5 @@ ${rows(list)}
 </section>`,
   )
   .join("")}
-<p class="wrap closing">Clicks and taps can do something else, and each gesture can be switched off. <a href="/docs/#behaviour">See the options</a> or <a href="/playground/">try them in the playground</a>.</p>`,
+<p class="wrap closing">Clicks and taps can do something else, and each gesture can be switched off. <a href="/docs#behaviour">See the options</a> or <a href="/playground">try them in the playground</a>.</p>`,
 };

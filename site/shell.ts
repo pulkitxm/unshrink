@@ -20,10 +20,10 @@ export interface Assets {
 }
 
 export const links = [
-  ["/playground/", "Playground"],
-  ["/docs/", "Docs"],
-  ["/benchmarks/", "Benchmarks"],
-  ["/gestures/", "Gestures"],
+  ["/playground", "Playground"],
+  ["/docs", "Docs"],
+  ["/benchmarks", "Benchmarks"],
+  ["/gestures", "Gestures"],
 ] as const;
 
 const pictures = [
