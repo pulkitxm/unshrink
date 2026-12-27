@@ -82,17 +82,24 @@ function wait(milliseconds: number): Promise<void> {
   });
 }
 
-let gestures: Promise<typeof import("./gestures.ts") | undefined> | undefined;
-let extrasModule: typeof import("./extras.ts") | undefined;
+type Gestures = typeof import("./gestures.ts");
+type Extras = typeof import("./extras.ts");
 
-export async function prepare(options: Options): Promise<void> {
+let gestures: Promise<Gestures | undefined> | undefined;
+let extrasModule: Extras | undefined;
+
+export async function prepare(
+  options: Options,
+  loadGestures: () => Promise<Gestures>,
+  loadExtras: () => Promise<Extras>,
+): Promise<void> {
   injectStyles();
-  gestures ??= import("./gestures.ts").catch(() => {
+  gestures ??= loadGestures().catch(() => {
     gestures = undefined;
     return undefined;
   });
   if (wantsExtras(options)) {
-    extrasModule ??= await import("./extras.ts").catch(() => undefined);
+    extrasModule ??= await loadExtras().catch(() => undefined);
   }
 }
 

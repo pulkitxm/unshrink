@@ -22,7 +22,11 @@ async function loadCore(options: Options): Promise<Core> {
   core ??= import("./viewer.ts");
   try {
     const loaded = await core;
-    await loaded.prepare(options);
+    await loaded.prepare(
+      options,
+      () => import("./gestures.ts"),
+      () => import("./extras.ts"),
+    );
     return loaded;
   } catch (error) {
     core = undefined;
