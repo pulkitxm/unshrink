@@ -244,7 +244,7 @@ export async function page(results: Results, { script, styles, version }: Assets
 
 <section class="wrap section" id="benchmarks" aria-labelledby="benchmarks-title">
 <div class="section-head"><h2 id="benchmarks-title">Measured against the others</h2>
-<p>Six lightboxes, the same page and the same eight pictures, set up the way each one's own guide recommends. unshrink is the lightest by a wide margin and sits mid-table for work, where the crop it animates has a cost. Lower is better.</p></div>
+<p>Six lightboxes, the same page and the same eight pictures, set up the way each one's own guide recommends. unshrink is the lightest by a wide margin and sits mid-table for opening. Closing takes it longer than most, because it animates the crop back into the thumbnail. Lower is better.</p></div>
 <div class="charts">
 ${bars(results, "initialBytes", "What every visitor downloads", "Script and styles on page load, before anyone touches a picture. Gzipped.", kilobytes)}
 ${bars(results, "totalBytes", "What it takes to open a picture", "Everything loaded once the viewer is open. Gzipped.", kilobytes)}
