@@ -2,12 +2,11 @@ const css = `
 .unshrink{position:fixed;inset:0;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;outline:0;background:none;color:var(--unshrink-color,#fff);font-family:var(--unshrink-font,inherit);font-size:14px;font-weight:500;line-height:1.4;letter-spacing:normal;text-transform:none;overflow:visible;direction:ltr;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .unshrink::backdrop{background:none}
 .unshrink *{box-sizing:border-box}
-.unshrink-bg{position:absolute;inset:-160px 0;overflow:hidden;background:var(--unshrink-background,#0b0b0c);opacity:0}
+.unshrink-bg{position:absolute;inset:0;overflow:hidden;background:var(--unshrink-background,#0b0b0c);opacity:0}
 .unshrink-stage{position:absolute;inset:0;overflow:hidden}
 .unshrink-strip{position:absolute;inset:0}
-.unshrink-moving .unshrink-strip{will-change:transform}
-.unshrink-frame{position:absolute;transform-origin:50% 50%;cursor:zoom-in;backface-visibility:hidden}
-.unshrink-moving .unshrink-frame{will-change:transform}
+.unshrink-frame{position:absolute;transform-origin:50% 50%;cursor:zoom-in}
+.unshrink-held .unshrink-strip,.unshrink-held .unshrink-frame{will-change:transform}
 .unshrink-zoomed .unshrink-frame{cursor:grab}
 .unshrink-grabbing .unshrink-frame{cursor:grabbing}
 .unshrink-frame>img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;object-fit:cover;pointer-events:none}
@@ -38,6 +37,7 @@ const css = `
 @keyframes unshrink-spin{to{rotate:1turn}}
 @keyframes unshrink-show{from{opacity:0}}
 @media (hover:none) and (pointer:coarse){
+.unshrink-bg{inset:-160px 0}
 .unshrink button{width:48px;height:48px}
 .unshrink-count{line-height:48px}
 .unshrink-tools{top:auto;right:0;left:0;bottom:calc(12px + env(safe-area-inset-bottom));justify-content:center;gap:12px}

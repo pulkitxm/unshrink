@@ -17,7 +17,8 @@ interface Slide {
   pose: Pose;
   image: HTMLImageElement | undefined;
   loading: boolean;
-  requested: boolean;
+  loaded: Promise<boolean> | undefined;
+  shown: boolean;
   speed: Partial<Pose>;
   stop: () => Pose;
 }
@@ -157,7 +158,10 @@ export function openSession(
 
   let trackMoving = false;
   let slideMoving = false;
-  const showMoving = (): void => flag("moving", trackMoving || slideMoving);
+  const showMoving = (): void => {
+    flag("held", false);
+    flag("moving", trackMoving || slideMoving);
+  };
 
   const wrap = (position: number): number => ((position % count) + count) % count;
   const itemAt = (position: number): Item => items[wrap(position)] ?? {};
@@ -225,9 +229,9 @@ export function openSession(
     }
   };
 
-  const adopt = (slide: Slide, image: HTMLImageElement): void => {
-    const { item, natural } = slide;
-    const measured = { width: image.naturalWidth, height: image.naturalHeight };
+  const adopt = (slide: Slide): void => {
+    const { item, natural, image } = slide;
+    const measured = { width: image?.naturalWidth ?? 0, height: image?.naturalHeight ?? 0 };
     const declared = item.width && item.height ? { width: item.width, height: item.height } : null;
     const actual = item.srcset && declared ? declared : measured;
     if (!(actual.width && actual.height) || closing) {
@@ -247,21 +251,15 @@ export function openSession(
     paint(slide);
   };
 
-  const load = async (slide: Slide): Promise<void> => {
+  const fetchImage = (slide: Slide): Promise<boolean> => {
     const { item, frame } = slide;
-    if (slide.requested || item.content) {
-      return;
-    }
-    slide.requested = true;
     const placeholder = frame.querySelector("img");
     const url = new URL(item.src ?? "", document.baseURI).href;
     if (placeholder?.src === url && !item.srcset) {
+      slide.image = placeholder;
       placeholder.alt = item.alt ?? "";
-      await settledOpen;
-      adopt(slide, placeholder);
-      return;
+      return Promise.resolve(true);
     }
-    setLoading(slide, true);
     const image = new Image();
     slide.image = image;
     image.alt = item.alt ?? "";
@@ -272,10 +270,37 @@ export function openSession(
       image.onerror = () => resolve(false);
     });
     if (item.srcset) {
-      sharpen(Object.assign(slide, { image: Object.assign(image, { srcset: item.srcset }) }));
+      image.srcset = item.srcset;
+      sharpen(slide);
     }
     image.src = url;
-    const succeeded = await loaded;
+    return loaded;
+  };
+
+  const load = async (slide: Slide): Promise<void> => {
+    if (slide.loaded || slide.item.content) {
+      return;
+    }
+    slide.loaded = fetchImage(slide);
+    if (await slide.loaded) {
+      await settledOpen;
+      adopt(slide);
+    }
+  };
+
+  const show = async (slide: Slide | undefined): Promise<void> => {
+    if (!slide || slide.shown || slide.item.content) {
+      return;
+    }
+    slide.shown = true;
+    load(slide);
+    const { frame, image } = slide;
+    const placeholder = frame.querySelector("img");
+    if (!image || image === placeholder) {
+      return;
+    }
+    setLoading(slide, true);
+    const succeeded = await slide.loaded;
     if (succeeded) {
       await image.decode().catch(() => {});
     }
@@ -288,7 +313,6 @@ export function openSession(
       frame.replaceChildren(message);
       return;
     }
-    adopt(slide, image);
     frame.append(image);
     requestAnimationFrame(() => requestAnimationFrame(() => placeholder?.remove()));
   };
@@ -322,7 +346,8 @@ export function openSession(
       pose: home(),
       image: undefined,
       loading: false,
-      requested: false,
+      loaded: undefined,
+      shown: false,
       speed: {},
       stop: () => slide.pose,
     };
@@ -504,7 +529,7 @@ export function openSession(
   };
 
   const loadNearby = (): void => {
-    load(active());
+    show(active());
     if (!preload) {
       return;
     }
@@ -581,6 +606,9 @@ export function openSession(
 
   const setTrack = (value: number): void => {
     track = value;
+    if (value !== current) {
+      show(slides.get(current + Math.sign(value - current)));
+    }
     strip.style.transform = trackTransform(value);
   };
 
@@ -798,7 +826,7 @@ export function openSession(
     paint(slide);
     flag("on", true);
     const placeholder = slide.frame.querySelector("img");
-    load(slide);
+    show(slide);
     if (placeholder && !placeholder.complete) {
       await Promise.race([placeholder.decode().catch(() => {}), wait(placeholderWait)]);
     }

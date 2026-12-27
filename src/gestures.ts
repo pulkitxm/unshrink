@@ -176,6 +176,7 @@ export function bindGestures(surface: Surface, options: Options): () => void {
     stopWheel();
     surface.halt();
     surface.flag("moving", true);
+    surface.flag("held", true);
     if (pointers.size === 2) {
       clearTimeout(tapTimer);
       quick = false;

@@ -136,6 +136,7 @@ export function bindWheel(
       surface.move(0);
     }
     surface.flag("moving", true);
+    surface.flag("held", true);
     pinchScale = surface.pose().scale;
   };
   const pinch = (scale: number, event: { clientX: number; clientY: number }): void => {
@@ -169,6 +170,7 @@ export function bindWheel(
       moves.begin({ x: event.clientX, y: event.clientY });
       glide = moves.decide(travel);
       surface.flag("moving", true);
+      surface.flag("held", true);
     }
     if (glide === "pan") {
       const pose = surface.pose();
