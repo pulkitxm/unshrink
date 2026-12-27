@@ -34,7 +34,10 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")
       await navigator.clipboard.writeText(source?.textContent ?? "");
       button.textContent = "Copied";
     } catch {
-      button.textContent = "Select it";
+      if (source) {
+        getSelection()?.selectAllChildren(source);
+      }
+      button.textContent = "Selected";
     }
     setTimeout(() => {
       button.textContent = "Copy";
