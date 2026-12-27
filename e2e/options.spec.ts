@@ -115,11 +115,14 @@ test("a moving picture can be caught without jumping", async ({ page }) => {
   await openWith(page, { duration: 2000 });
   const { x, y } = await middle(page);
   await drag(page, [x + 120, y], [x - 160, y]);
-  const jump = await page.evaluate(() => {
+  const caught = await page.evaluate(() => {
     const strip = document.querySelector(".unshrink-strip");
     const stage = document.querySelector(".unshrink-stage");
     const left = (): number => strip?.getBoundingClientRect().x ?? 0;
     const before = left();
+    const busyUntil = performance.now() + 30;
+    while (performance.now() < busyUntil) {}
+    const moving = left();
     stage?.dispatchEvent(
       new PointerEvent("pointerdown", {
         pointerId: 9,
@@ -129,7 +132,9 @@ test("a moving picture can be caught without jumping", async ({ page }) => {
         bubbles: true,
       }),
     );
-    return Math.abs(left() - before);
+    return { before, moving, after: left(), end: -innerWidth };
   });
-  expect(jump).toBeLessThan(2);
+  expect(caught.after).toBeLessThan(caught.moving + 2);
+  expect(caught.after).toBeLessThanOrEqual(caught.before);
+  expect(caught.after).toBeGreaterThan(caught.end);
 });

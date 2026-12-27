@@ -92,7 +92,8 @@ export function animate(
     queueMicrotask(finish);
   }
   return () => {
-    const time = done || !clock ? duration : Number(clock.currentTime ?? 0);
+    const started = Number(clock?.startTime ?? performance.now());
+    const time = done || !clock ? duration : Math.max(0, performance.now() - started);
     done = true;
     for (const animation of running) {
       animation.cancel();
