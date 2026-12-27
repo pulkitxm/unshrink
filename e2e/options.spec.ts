@@ -33,7 +33,7 @@ test("nothing but the click handler loads before someone shows interest", async 
 
 test("an open viewer runs no animation while nothing moves", async ({ page }) => {
   await openWith(page, {});
-  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
 for (const backdrop of ["light", "blur", "glass", "ambient", "rgb(90, 0, 10)"]) {
@@ -58,6 +58,23 @@ test("thumbnails show the current picture and jump to another", async ({ page })
   await thumbs.nth(2).click();
   await expect(page.locator(".unshrink-count")).toHaveText("3 / 8");
   await expect(thumbs.nth(2)).toHaveAttribute("aria-current", "true");
+});
+
+test("thumbnails keep clear of the picture and of each other", async ({ page }) => {
+  await openWith(page, { thumbnails: true });
+  for (const index of [0, 2]) {
+    await page.evaluate((to) => {
+      (
+        globalThis as unknown as { viewers: Record<string, { go: (n: number) => void }> }
+      ).viewers.test?.go(to);
+    }, index);
+    await settled(page);
+    const picture = await activeFrame(page);
+    const strip = await page.locator(".unshrink-thumbs button").first().boundingBox();
+    const second = await page.locator(".unshrink-thumbs button").nth(1).boundingBox();
+    expect((strip?.y ?? 0) - picture.y - picture.height).toBeGreaterThanOrEqual(12);
+    expect((second?.x ?? 0) - (strip?.x ?? 0) - (strip?.width ?? 0)).toBeGreaterThanOrEqual(10);
+  }
 });
 
 test("the slideshow advances by itself and can be paused", async ({ page }) => {
@@ -98,11 +115,14 @@ test("a moving picture can be caught without jumping", async ({ page }) => {
   await openWith(page, { duration: 2000 });
   const { x, y } = await middle(page);
   await drag(page, [x + 120, y], [x - 160, y]);
-  const jump = await page.evaluate(() => {
+  const caught = await page.evaluate(() => {
     const strip = document.querySelector(".unshrink-strip");
     const stage = document.querySelector(".unshrink-stage");
     const left = (): number => strip?.getBoundingClientRect().x ?? 0;
     const before = left();
+    const busyUntil = performance.now() + 30;
+    while (performance.now() < busyUntil) {}
+    const moving = left();
     stage?.dispatchEvent(
       new PointerEvent("pointerdown", {
         pointerId: 9,
@@ -112,7 +132,26 @@ test("a moving picture can be caught without jumping", async ({ page }) => {
         bubbles: true,
       }),
     );
-    return Math.abs(left() - before);
+    return { before, moving, after: left(), end: -innerWidth - 20 };
   });
-  expect(jump).toBeLessThan(2);
+  expect(caught.after).toBeLessThan(caught.moving + 2);
+  expect(caught.after).toBeLessThanOrEqual(caught.before);
+  expect(caught.after).toBeGreaterThan(caught.end);
+});
+
+test("a hard flick stops at the next picture", async ({ page }) => {
+  await openWith(page, { duration: 700 });
+  const { x, y } = await middle(page);
+  await drag(page, [x + 120, y], [x - 160, y]);
+  const furthest = await page.evaluate(async () => {
+    const strip = document.querySelector(".unshrink-strip");
+    let least = 0;
+    while (document.querySelector("dialog.unshrink-moving")) {
+      least = Math.min(least, strip?.getBoundingClientRect().x ?? 0);
+      await new Promise(requestAnimationFrame);
+    }
+    return least + innerWidth;
+  });
+  expect(furthest).toBeGreaterThan(-40);
+  expect(furthest).toBeLessThan(40);
 });

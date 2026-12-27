@@ -20,7 +20,7 @@ const css = `
 .unshrink-content{cursor:default}
 .unshrink-content>*{width:100%;height:100%}
 .unshrink-error{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
-.unshrink-ui{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s}
+.unshrink-ui{position:absolute;inset:0;padding-bottom:env(safe-area-inset-bottom);pointer-events:none;opacity:0;transition:opacity .2s}
 .unshrink-on .unshrink-ui{opacity:1}
 .unshrink-on.unshrink-bare .unshrink-ui,.unshrink-on.unshrink-idle .unshrink-ui,.unshrink-on.unshrink-dragging .unshrink-ui{opacity:0}
 .unshrink button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--unshrink-control,rgb(20 20 22/.6));color:inherit;cursor:pointer;touch-action:manipulation;transition:background .15s,opacity .15s,transform .15s;-webkit-tap-highlight-color:transparent}
@@ -45,7 +45,8 @@ const css = `
 .unshrink-on:not(.unshrink-bare) .unshrink-caption a{pointer-events:auto;color:inherit}
 .unshrink-busy{position:absolute;top:calc(50% - 14px);left:calc(50% - 14px);width:28px;height:28px;border:3px solid var(--unshrink-ring,rgb(255 255 255/.3));border-top-color:currentColor;border-radius:50%;opacity:0;pointer-events:none;transition:opacity .2s}
 .unshrink-loading .unshrink-busy{opacity:1;transition-delay:.4s;animation:unshrink-spin .8s linear infinite}
-.unshrink-thumbs{position:absolute;right:0;bottom:calc(12px + env(safe-area-inset-bottom));left:0;display:flex;gap:6px;width:max-content;max-width:100%;margin:auto;padding:4px 12px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;pointer-events:auto}
+.unshrink-thumbs{position:absolute;right:0;bottom:calc(12px + env(safe-area-inset-bottom));left:0;display:flex;gap:10px;width:max-content;max-width:100%;margin:auto;padding:4px 16px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;pointer-events:auto;transition:opacity .2s}
+.unshrink-zoomed .unshrink-thumbs{opacity:0;pointer-events:none}
 .unshrink .unshrink-thumbs button{flex:none;width:48px;height:48px;border-radius:8px;overflow:hidden;opacity:.5;filter:none;box-shadow:none}
 .unshrink .unshrink-thumbs button[aria-current=true]{opacity:1;outline:2px solid currentColor;outline-offset:1px}
 .unshrink-thumbs img{width:100%;height:100%;object-fit:cover;pointer-events:none}

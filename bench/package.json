@@ -1,0 +1,12 @@
+{
+  "name": "unshrink-bench",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fancyapps/ui": "6.1.15",
+    "glightbox": "3.3.1",
+    "lightgallery": "3.0.0",
+    "photoswipe": "5.4.4",
+    "viewerjs": "1.15.2"
+  }
+}

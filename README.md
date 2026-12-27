@@ -1,9 +1,9 @@
 # unshrink
 
-A tiny image lightbox where the picture on the page grows into the viewer.
+A tiny image lightbox where the picture on the page grows into the viewer. [Try it on the website.](https://unshrink.pulkit.page)
 
 - The picture itself leaves its place, opens to its full shape, and goes back where it came from. Square crops, rounded corners and circles included.
-- Under 1 KB before anyone touches an image. The viewer (12 KB) loads when someone hovers, touches or focuses one.
+- Under 1 KB before anyone touches an image. The viewer (13 KB) loads when someone hovers, touches or focuses one.
 - No dependencies and no stylesheet to add.
 - Swipe, pinch, double tap, one-finger zoom, pull to close, wheel, trackpad and keyboard.
 - You can grab, reverse or close the picture in the middle of any movement.
@@ -89,7 +89,7 @@ People who ask their system for less motion get a short fade.
 | `preload`                                          | `true`       | Load the pictures on either side                                    |
 | `maxZoom`, `tapZoom`                               | automatic    | Times the fitted size                                               |
 | `swipe`, `dragToClose`, `pinchToClose`, `keyboard` | `true`       |                                                                     |
-| `wheelToZoom`                                      | `false`      | Zoom with a plain wheel, not only with ctrl or a pinch              |
+| `wheelToZoom`                                      | `true`       | A mouse wheel zooms. Trackpads always move and pinch                |
 | `history`                                          | `false`      | The back button closes the viewer                                   |
 | `imageClick`, `doubleTap`                          | `"zoom"`     | `"zoom"`, `"close"`, `"next"`, `"controls"`, `"none"` or a function |
 | `backdropClick`                                    | `"close"`    | Same choices                                                        |
@@ -140,9 +140,22 @@ On touch screens the controls move to the bottom, within reach of a thumb.
 | `+`, `-`, `0`, `z`              | Zoom in, out, fit, toggle |
 | Escape                          | Close                     |
 
+## Trackpad and mouse
+
+| Gesture                | At full view                | Zoomed in              |
+| ---------------------- | --------------------------- | ---------------------- |
+| Pinch                  | Zoom, or pinch in to close  | Zoom under the pointer |
+| Two fingers sideways   | Next or previous, following | Move the picture       |
+| Two fingers up or down | Pull away to close          | Move the picture       |
+| Mouse wheel            | Zoom                        | Zoom                   |
+
 ## Browsers
 
 Chrome and Edge 92, Safari 15.4, Firefox 98, and newer. In older browsers the link simply opens the image.
+
+## Benchmarks
+
+Gzipped script and styles, and main thread work on a processor slowed four times, against five other lightboxes on the same page. The [website](https://unshrink.pulkit.page/#benchmarks) has the charts, and every sample is in [`bench`](bench). `bun run bench` repeats them after `bun install` in that folder.
 
 ## Development
 

@@ -1,6 +1,6 @@
 import { button, type Controls, createControls, element, labelsFor } from "./controls.ts";
 import type { Extras } from "./extras.ts";
-import { clamp, fit, measure, type Point, rubberClamp, type Size } from "./geometry.ts";
+import { type Crop, clamp, fit, measure, type Point, rubberClamp, type Size } from "./geometry.ts";
 import { bindGestures, type Surface } from "./gestures.ts";
 import { toItems } from "./items.ts";
 import { animate, type MotionPart } from "./motion.ts";
@@ -28,6 +28,7 @@ interface Slide {
   image: HTMLImageElement | undefined;
   loading: boolean;
   requested: boolean;
+  speed: Partial<Pose>;
   stop: () => Pose;
 }
 
@@ -116,6 +117,8 @@ export function openSession(
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const frequency = animation === "none" || duration <= 0 ? instant : restSpan / duration;
   const spring = reduced ? 0 : clamp(bounce, 0, 0.6);
+  const touch = matchMedia("(hover:none) and (pointer:coarse)").matches;
+  const captioned = options.captions !== false && items.some(({ caption }) => caption);
   const morphs = animation === "zoom" && !reduced;
   const slides = new Map<number, Slide>();
   const labels = labelsFor(options);
@@ -152,6 +155,10 @@ export function openSession(
     dialog.classList.toggle(`unshrink-${name}`, on);
   };
 
+  let trackMoving = false;
+  let slideMoving = false;
+  const showMoving = (): void => flag("moving", trackMoving || slideMoving);
+
   const wrap = (position: number): number => ((position % count) + count) % count;
   const itemAt = (position: number): Item => items[wrap(position)] ?? {};
   const step = (): number => viewport.width + gap;
@@ -181,7 +188,13 @@ export function openSession(
     const edges =
       typeof padding === "number"
         ? { top: padding, right: padding, bottom: padding, left: padding }
-        : padding(width, height);
+        : { ...padding(width, height) };
+    if (options.thumbnails && count > 1) {
+      const room = touch ? 144 : 92;
+      const safe = Number.parseFloat(getComputedStyle(controls.root).paddingBottom) || 0;
+      edges.bottom = Math.max(edges.bottom, room + safe + (captioned ? 28 : 0));
+      edges.top = Math.max(edges.top, touch && height > width ? 72 : 0);
+    }
     const area = {
       width: Math.max(1, width - edges.left - edges.right),
       height: Math.max(1, height - edges.top - edges.bottom),
@@ -280,6 +293,21 @@ export function openSession(
     requestAnimationFrame(() => requestAnimationFrame(() => placeholder?.remove()));
   };
 
+  const naturalOf = (item: Item): Size => {
+    const thumb = readyThumb(item);
+    if (item.width && item.height) {
+      return { width: item.width, height: item.height };
+    }
+    if (item.content) {
+      return contentSize;
+    }
+    if (thumb) {
+      const enlarge = 1e4 / thumb.naturalWidth;
+      return { width: thumb.naturalWidth * enlarge, height: thumb.naturalHeight * enlarge };
+    }
+    return { ...viewport };
+  };
+
   function createSlide(position: number): Slide {
     const item = itemAt(position);
     const frame = element("frame");
@@ -288,26 +316,16 @@ export function openSession(
       position,
       item,
       frame,
-      natural: { width: viewport.width, height: viewport.height },
+      natural: naturalOf(item),
       size: { width: 1, height: 1 },
       center: { x: 0, y: 0 },
       pose: home(),
       image: undefined,
       loading: false,
       requested: false,
+      speed: {},
       stop: () => slide.pose,
     };
-    if (item.width && item.height) {
-      slide.natural = { width: item.width, height: item.height };
-    } else if (item.content) {
-      slide.natural = contentSize;
-    } else if (thumb) {
-      const enlarge = 1e4 / thumb.naturalWidth;
-      slide.natural = {
-        width: thumb.naturalWidth * enlarge,
-        height: thumb.naturalHeight * enlarge,
-      };
-    }
     if (item.content) {
       frame.classList.add("unshrink-content");
       frame.append(typeof item.content === "function" ? item.content() : item.content);
@@ -375,13 +393,15 @@ export function openSession(
   function settle(
     slide: Slide,
     target: Pose,
-    speed: Partial<Pose> = {},
+    speed?: Partial<Pose>,
     pace = settleFrequency,
     onRest?: () => void,
     springiness = 0,
   ): void {
     const { frame } = slide;
     const from = slide.stop();
+    const carried = slide.speed;
+    slide.speed = {};
     const parts: MotionPart[] = [
       { element: frame, property: "transform", css: (values) => transformOf(fromValues(values)) },
       {
@@ -406,39 +426,47 @@ export function openSession(
     }
     slide.pose = target;
     paint(slide);
-    flag("moving", true);
+    slideMoving = true;
+    showMoving();
     const stop = animate(toValues(from), toValues(target), {
       frequency: pace,
       bounce: springiness,
-      velocity: toValues(speed),
+      velocity: toValues(speed ?? carried),
       parts,
       onRest: () => {
         slide.stop = () => slide.pose;
-        flag("moving", false);
+        slideMoving = false;
+        showMoving();
         sharpen(slide);
         onRest?.();
       },
     });
     slide.stop = () => {
-      slide.pose = fromValues(stop());
-      slide.stop = () => slide.pose;
+      const { values, velocity } = stop();
+      slide.pose = fromValues(values);
+      slide.speed = fromValues(velocity);
+      slide.stop = () => {
+        slide.speed = {};
+        return slide.pose;
+      };
       paint(slide);
       return slide.pose;
     };
   }
 
-  const heroPose = (slide: Slide): Pose | undefined => {
-    const { thumb } = slide.item;
+  const thumbCrop = (item: Item): Crop | undefined => {
+    const { thumb } = item;
     if (
       !(morphs && thumb?.isConnected) ||
-      (thumb instanceof HTMLImageElement && !readyThumb(slide.item))
+      (thumb instanceof HTMLImageElement && !readyThumb(item))
     ) {
       return;
     }
-    const ratio = slide.size.width / slide.size.height;
-    const crop = measure(thumb, ratio, viewport);
-    return crop && cropPose(crop, slide.size, slide.center);
+    const { width, height } = naturalOf(item);
+    return measure(thumb, width / height, viewport);
   };
+  const heroPose = (slide: Slide, crop: Crop | undefined): Pose | undefined =>
+    crop && cropPose(crop, slide.size, slide.center);
 
   const bounded = (pose: Pose, soft = false): Pose => {
     const { size, center } = active();
@@ -469,7 +497,7 @@ export function openSession(
   const zoomTo = (scale: number, point: Point = { x: 0, y: 0 }, pace = zoomFrequency): void => {
     const slide = active();
     const target = bounded(zoomAround(slide.pose, point, clamp(scale, 1, maxScale())));
-    settle(slide, home({ x: target.x, y: target.y, scale: target.scale }), {}, pace);
+    settle(slide, home({ x: target.x, y: target.y, scale: target.scale }), undefined, pace);
   };
   const toggleZoom = (point?: Point): void =>
     zoomTo(active().pose.scale > 1.01 ? 1 : tapScale(), point);
@@ -528,23 +556,27 @@ export function openSession(
       track = from;
     }
     const start = track;
+    const fastest = Math.abs(current - start) * trackFrequency;
     setTrack(current);
-    flag("moving", true);
+    trackMoving = true;
+    showMoving();
     const stop = animate([start], [current], {
       frequency: reduced ? instant : trackFrequency,
-      velocity: [velocity],
+      velocity: [clamp(velocity, -fastest, fastest)],
       parts: [
         { element: strip, property: "transform", css: ([value = 0]) => trackTransform(value) },
       ],
       onRest: () => {
         stopTrack = () => track;
-        flag("moving", false);
+        trackMoving = false;
+        showMoving();
         prune();
       },
     });
     stopTrack = () => {
       stopTrack = () => track;
-      setTrack(stop()[0] ?? current);
+      trackMoving = false;
+      setTrack(stop().values[0] ?? current);
       return track;
     };
   };
@@ -566,6 +598,20 @@ export function openSession(
     strip.style.transform = trackTransform(value);
   };
 
+  const hideFocusRing = (): void => {
+    const { activeElement } = document;
+    if (fromKeyboard || !(activeElement instanceof HTMLElement)) {
+      return;
+    }
+    if (activeElement.matches(":focus-visible")) {
+      activeElement.blur();
+      activeElement.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+    }
+    if (activeElement.matches(":focus-visible")) {
+      activeElement.blur();
+    }
+  };
+
   const finish = (): void => {
     if (finished) {
       return;
@@ -584,6 +630,7 @@ export function openSession(
     restoreThumb();
     dialog.close();
     dialog.remove();
+    hideFocusRing();
     if (inHistory) {
       history.back();
     }
@@ -616,7 +663,7 @@ export function openSession(
       backdrop: 0,
       opacity: 0,
     });
-    const target = heroPose(slide);
+    const target = heroPose(slide, thumbCrop(slide.item));
     if (!target) {
       restoreThumb();
       restoreThumb = () => {};
@@ -713,6 +760,7 @@ export function openSession(
     close();
   });
   dialog.addEventListener("close", finish);
+  const fromKeyboard = Boolean(document.activeElement?.matches(":focus-visible"));
   document.body.append(dialog);
   dialog.showModal();
   dialog.focus({ preventScroll: true });
@@ -724,6 +772,7 @@ export function openSession(
   }
 
   const reveal = async (): Promise<void> => {
+    const crop = thumbCrop(itemAt(current));
     setTrack(current);
     const slide = createSlide(current);
     controls.update(slide.item, wrap(current));
@@ -737,7 +786,8 @@ export function openSession(
     if (closing) {
       return;
     }
-    slide.pose = heroPose(slide) ?? rest({ scale: reduced ? 1 : 0.94, backdrop: 0, opacity: 0 });
+    slide.pose =
+      heroPose(slide, crop) ?? rest({ scale: reduced ? 1 : 0.94, backdrop: 0, opacity: 0 });
     paint(slide);
     conceal();
     flag("on", true);

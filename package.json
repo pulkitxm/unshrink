@@ -1,6 +1,6 @@
 {
   "name": "unshrink",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A tiny image lightbox where the picture on the page grows into the viewer. Pinch, swipe, drag, zoom. No dependencies, no stylesheet.",
   "license": "MIT",
   "author": "Pulkit",
@@ -32,12 +32,14 @@
     "type": "git",
     "url": "git+https://github.com/pulkitxm/unshrink.git"
   },
-  "homepage": "https://github.com/pulkitxm/unshrink#readme",
+  "homepage": "https://unshrink.pulkit.page",
   "bugs": "https://github.com/pulkitxm/unshrink/issues",
   "scripts": {
     "build": "bun scripts/build.ts",
     "size": "bun scripts/size.ts",
     "dev": "bun run build && bun scripts/serve.ts",
+    "bench": "bun bench/run.ts",
+    "site": "bun site/build.ts",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "types": "tsc --noEmit",

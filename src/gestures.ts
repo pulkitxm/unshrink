@@ -1,6 +1,7 @@
 import { clamp, type Point, rubber, type Size } from "./geometry.ts";
 import { type Pose, rest, zoomAround } from "./pose.ts";
 import type { Action, Options } from "./types.ts";
+import { bindWheel } from "./wheel.ts";
 
 export interface Surface {
   dialog: HTMLDialogElement;
@@ -50,7 +51,7 @@ export function bindGestures(surface: Surface, options: Options): () => void {
   const {
     dragToClose = true,
     pinchToClose = true,
-    wheelToZoom = false,
+    wheelToZoom = true,
     keyboard = true,
     imageClick = "zoom",
     backdropClick = "close",
@@ -71,10 +72,6 @@ export function bindGestures(surface: Surface, options: Options): () => void {
   let quick = false;
   let lastTap: Sample | undefined;
   let tapTimer = 0;
-  let wheelTimer = 0;
-  let wheelTarget = 1;
-  let wheelLocked = false;
-  let wheelDistance = 0;
 
   const local = ({ x, y }: Point): Point => {
     const center = surface.center();
@@ -142,25 +139,23 @@ export function bindGestures(surface: Surface, options: Options): () => void {
     surface.setPose({ ...pose, backdrop: Math.max(0, 1 - progress * 1.6) });
     surface.flag("dragging", progress > 0.02);
   };
-  const pinch = (delta: Point): void => {
+  const pinchTo = (from: Pose, raw: number, start: Point, delta: Point): Pose => {
     const max = surface.maxScale();
-    let scale = (base.scale * distance()) / spread;
-    if (scale > max) {
-      scale = max * (scale / max) ** 0.35;
-    }
     const closing = pinchToClose && pinchFrom <= zoomedScale;
-    if (scale < 1 && !closing) {
-      scale **= 0.35;
-    }
-    const start = local(origin);
-    const zoomed = zoomAround(base, start, scale);
-    surface.setPose({
+    const soft = raw > max ? max * (raw / max) ** 0.35 : raw ** 0.35;
+    const scale = raw > max || (raw < 1 && !closing) ? soft : raw;
+    const zoomed = zoomAround(from, start, scale);
+    surface.flag("dragging", closing && scale < 0.95);
+    return {
       ...zoomed,
       x: zoomed.x + delta.x,
       y: zoomed.y + delta.y,
       backdrop: closing && scale < 1 ? clamp((scale - 0.3) / 0.7, 0, 1) : 1,
-    });
-    surface.flag("dragging", closing && scale < 0.95);
+    };
+  };
+  const pinch = (delta: Point): void => {
+    const scale = (base.scale * distance()) / spread;
+    surface.setPose(pinchTo(base, scale, local(origin), delta));
   };
   const swipe = (delta: Point): void => {
     const track = baseTrack - delta.x / surface.step();
@@ -178,6 +173,7 @@ export function bindGestures(surface: Surface, options: Options): () => void {
     const point = { x: event.clientX, y: event.clientY };
     pointers.set(event.pointerId, point);
     stage.setPointerCapture(event.pointerId);
+    stopWheel();
     surface.halt();
     surface.flag("moving", true);
     if (pointers.size === 2) {
@@ -288,6 +284,9 @@ export function bindGestures(surface: Surface, options: Options): () => void {
     recover();
   };
 
+  const pinchedAway = (): boolean =>
+    pinchToClose && pinchFrom <= zoomedScale && surface.pose().scale < closeScale;
+
   const onUp = (event: PointerEvent): void => {
     if (!pointers.has(event.pointerId)) {
       return;
@@ -295,7 +294,7 @@ export function bindGestures(surface: Surface, options: Options): () => void {
     if (pointers.size > 1) {
       pointers.delete(event.pointerId);
       anchor();
-      if (pinchToClose && pinchFrom <= zoomedScale && surface.pose().scale < closeScale) {
+      if (pinchedAway()) {
         pointers.clear();
         surface.close();
         return;
@@ -339,58 +338,42 @@ export function bindGestures(surface: Surface, options: Options): () => void {
     quick = false;
   };
 
-  const onWheel = (event: WheelEvent): void => {
-    event.preventDefault();
-    if (pointers.size > 0 || surface.isClosing()) {
-      return;
-    }
-    const unit = event.deltaMode === 1 ? 16 : 1;
-    const deltaX = event.deltaX * unit;
-    const deltaY = event.deltaY * unit;
-    const fresh = wheelTimer === 0;
-    clearTimeout(wheelTimer);
-    wheelTimer = window.setTimeout(() => {
-      wheelTimer = 0;
-      wheelLocked = false;
-      wheelDistance = 0;
-    }, 120);
-    const pose = surface.pose();
-    if (event.ctrlKey || wheelToZoom) {
-      wheelTarget = clamp(
-        (fresh ? pose.scale : wheelTarget) * Math.exp(-clamp(deltaY, -50, 50) * 0.01),
-        1,
-        surface.maxScale(),
-      );
-      surface.zoomTo(wheelTarget, local({ x: event.clientX, y: event.clientY }), 40);
-    } else if (pose.scale > zoomedScale) {
-      surface.halt();
-      surface.setPose(surface.bounded({ ...pose, x: pose.x - deltaX, y: pose.y - deltaY }));
-    } else if (!wheelLocked && Math.abs(deltaX) > Math.abs(deltaY)) {
-      wheelDistance += deltaX;
-      if (Math.abs(wheelDistance) > 40) {
-        wheelLocked = true;
-        surface.move(Math.sign(wheelDistance));
-      }
-    }
-  };
-
-  let trackpadScale = 1;
-  const onTrackpad = (event: Event): void => {
-    event.preventDefault();
-    if (pointers.size > 0 || surface.isClosing()) {
-      return;
-    }
-    const { scale = 1, clientX = 0, clientY = 0 } = event as Event & Partial<TrackpadGesture>;
-    if (event.type === "gesturestart") {
-      trackpadScale = surface.pose().scale;
-      return;
-    }
-    surface.zoomTo(
-      clamp(trackpadScale * scale, 1, surface.maxScale()),
-      local({ x: clientX, y: clientY }),
-      60,
-    );
-  };
+  const stopWheel = bindWheel(
+    surface,
+    {
+      swipe,
+      drag,
+      releaseSwipe,
+      releaseDrag,
+      busy: () => pointers.size > 0,
+      begin: (point) => {
+        base = surface.pose();
+        baseTrack = surface.track();
+        origin = point;
+        pinchFrom = base.scale;
+        quick = false;
+      },
+      decide: (delta) => {
+        const chosen = decide(delta, true);
+        return chosen === "pinch" || chosen === "quick" ? undefined : chosen;
+      },
+      pinch: (scale, point) => {
+        const pose = pinchTo(surface.pose(), scale, point, { x: 0, y: 0 });
+        surface.setPose(pose.scale < 1 ? pose : surface.bounded(pose));
+      },
+      releasePinch: () => {
+        if (pinchedAway()) {
+          surface.close();
+          return;
+        }
+        surface.flag("dragging", false);
+        recover();
+      },
+      recover: () => recover(),
+    },
+    wheelToZoom,
+    signal,
+  );
 
   const onKey = (event: KeyboardEvent): void => {
     if (event.metaKey || event.ctrlKey || event.altKey || surface.isClosing()) {
@@ -435,24 +418,14 @@ export function bindGestures(surface: Surface, options: Options): () => void {
   stage.addEventListener("pointerup", onUp, { signal });
   stage.addEventListener("pointercancel", onUp, { signal });
   stage.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
-  dialog.addEventListener("wheel", onWheel, { signal, passive: false });
-  for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
-    dialog.addEventListener(type, onTrackpad, { signal, passive: false });
-  }
   if (keyboard) {
     document.addEventListener("keydown", onKey, { signal });
   }
   return () => {
     clearTimeout(tapTimer);
-    clearTimeout(wheelTimer);
+    stopWheel();
     abort();
   };
-}
-
-interface TrackpadGesture {
-  scale: number;
-  clientX: number;
-  clientY: number;
 }
 
 function controller(): { signal: AbortSignal; abort: () => void } {
