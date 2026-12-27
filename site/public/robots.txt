@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://unshrink.pulkit.page/sitemap.xml

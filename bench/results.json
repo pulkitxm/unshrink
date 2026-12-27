@@ -1,0 +1,344 @@
+{
+  "measuredAt": "2026-12-27",
+  "chromium": "161.0.8219.4",
+  "machine": "GitHub Actions, AMD EPYC 9V74 80-Core Processor, 4 cores",
+  "slowdown": 4,
+  "rounds": 15,
+  "emptyPage": {
+    "load": {
+      "median": 36.6,
+      "low": 35.6,
+      "high": 37.8
+    },
+    "initialBytes": {
+      "median": 20,
+      "low": 20,
+      "high": 20
+    },
+    "initialRequests": {
+      "median": 1,
+      "low": 1,
+      "high": 1
+    }
+  },
+  "libraries": [
+    {
+      "id": "unshrink",
+      "name": "unshrink",
+      "license": "MIT",
+      "version": "0.1.0",
+      "results": {
+        "load": {
+          "median": 39.9,
+          "low": 37.9,
+          "high": 42.1
+        },
+        "initialBytes": {
+          "median": 1361,
+          "low": 1361,
+          "high": 1361
+        },
+        "initialRequests": {
+          "median": 1,
+          "low": 1,
+          "high": 1
+        },
+        "open": {
+          "median": 78.8,
+          "low": 77.7,
+          "high": 82.1
+        },
+        "totalBytes": {
+          "median": 14247,
+          "low": 14247,
+          "high": 14247
+        },
+        "idle": {
+          "median": 0.4,
+          "low": 0.2,
+          "high": 0.6
+        },
+        "next": {
+          "median": 24.8,
+          "low": 24.2,
+          "high": 25.9
+        },
+        "close": {
+          "median": 33.7,
+          "low": 31.4,
+          "high": 34.1
+        },
+        "response": {
+          "median": 48,
+          "low": 44,
+          "high": 48
+        }
+      }
+    },
+    {
+      "id": "photoswipe",
+      "name": "PhotoSwipe",
+      "license": "MIT",
+      "version": "5.4.4",
+      "results": {
+        "load": {
+          "median": 41.4,
+          "low": 39.9,
+          "high": 43.1
+        },
+        "initialBytes": {
+          "median": 6389,
+          "low": 6389,
+          "high": 6389
+        },
+        "initialRequests": {
+          "median": 2,
+          "low": 2,
+          "high": 2
+        },
+        "open": {
+          "median": 74.2,
+          "low": 70.9,
+          "high": 76.7
+        },
+        "totalBytes": {
+          "median": 23562,
+          "low": 23562,
+          "high": 23562
+        },
+        "idle": {
+          "median": 4.4,
+          "low": 4.1,
+          "high": 4.9
+        },
+        "next": {
+          "median": 15.5,
+          "low": 14.8,
+          "high": 16.3
+        },
+        "close": {
+          "median": 17.6,
+          "low": 16.4,
+          "high": 19.1
+        },
+        "response": {
+          "median": 40,
+          "low": 32,
+          "high": 44
+        }
+      }
+    },
+    {
+      "id": "viewerjs",
+      "name": "Viewer.js",
+      "license": "MIT",
+      "version": "1.15.2",
+      "results": {
+        "load": {
+          "median": 45.5,
+          "low": 43.5,
+          "high": 46.8
+        },
+        "initialBytes": {
+          "median": 18947,
+          "low": 18947,
+          "high": 18947
+        },
+        "initialRequests": {
+          "median": 2,
+          "low": 2,
+          "high": 2
+        },
+        "open": {
+          "median": 94.1,
+          "low": 92.5,
+          "high": 96.5
+        },
+        "totalBytes": {
+          "median": 18947,
+          "low": 18947,
+          "high": 18947
+        },
+        "idle": {
+          "median": 0.4,
+          "low": 0.2,
+          "high": 0.6
+        },
+        "next": {
+          "median": 45.9,
+          "low": 44.6,
+          "high": 47.2
+        },
+        "close": {
+          "median": 37.9,
+          "low": 36.3,
+          "high": 39.7
+        },
+        "response": {
+          "median": 32,
+          "low": 32,
+          "high": 32
+        }
+      }
+    },
+    {
+      "id": "glightbox",
+      "name": "GLightbox",
+      "license": "MIT",
+      "version": "3.3.1",
+      "results": {
+        "load": {
+          "median": 48.4,
+          "low": 47.2,
+          "high": 49.4
+        },
+        "initialBytes": {
+          "median": 18057,
+          "low": 18057,
+          "high": 18057
+        },
+        "initialRequests": {
+          "median": 2,
+          "low": 2,
+          "high": 2
+        },
+        "open": {
+          "median": 43.2,
+          "low": 42.8,
+          "high": 45.5
+        },
+        "totalBytes": {
+          "median": 18057,
+          "low": 18057,
+          "high": 18057
+        },
+        "idle": {
+          "median": 0.2,
+          "low": 0.2,
+          "high": 0.5
+        },
+        "next": {
+          "median": 49.1,
+          "low": 46,
+          "high": 50.7
+        },
+        "close": {
+          "median": 13.4,
+          "low": 12.6,
+          "high": 15.8
+        },
+        "response": {
+          "median": 40,
+          "low": 32,
+          "high": 40
+        }
+      }
+    },
+    {
+      "id": "lightgallery",
+      "name": "lightGallery",
+      "license": "GPL or paid",
+      "version": "3.0.0",
+      "results": {
+        "load": {
+          "median": 61.2,
+          "low": 59,
+          "high": 63.7
+        },
+        "initialBytes": {
+          "median": 32653,
+          "low": 32653,
+          "high": 32653
+        },
+        "initialRequests": {
+          "median": 2,
+          "low": 2,
+          "high": 2
+        },
+        "open": {
+          "median": 98,
+          "low": 95.1,
+          "high": 99.2
+        },
+        "totalBytes": {
+          "median": 32653,
+          "low": 32653,
+          "high": 32653
+        },
+        "idle": {
+          "median": 3.2,
+          "low": 3,
+          "high": 3.5
+        },
+        "next": {
+          "median": 28.4,
+          "low": 26.9,
+          "high": 29.2
+        },
+        "close": {
+          "median": 27,
+          "low": 26,
+          "high": 28.7
+        },
+        "response": {
+          "median": 32,
+          "low": 32,
+          "high": 32
+        }
+      }
+    },
+    {
+      "id": "fancybox",
+      "name": "Fancybox",
+      "license": "Paid for commercial use",
+      "version": "6.1.15",
+      "results": {
+        "load": {
+          "median": 43.6,
+          "low": 42.1,
+          "high": 47.3
+        },
+        "initialBytes": {
+          "median": 44824,
+          "low": 44824,
+          "high": 44824
+        },
+        "initialRequests": {
+          "median": 2,
+          "low": 2,
+          "high": 2
+        },
+        "open": {
+          "median": 144.2,
+          "low": 143.2,
+          "high": 146.8
+        },
+        "totalBytes": {
+          "median": 44824,
+          "low": 44824,
+          "high": 44824
+        },
+        "idle": {
+          "median": 0.4,
+          "low": 0.1,
+          "high": 0.6
+        },
+        "next": {
+          "median": 71.2,
+          "low": 68,
+          "high": 72
+        },
+        "close": {
+          "median": 30.5,
+          "low": 30.2,
+          "high": 32.1
+        },
+        "response": {
+          "median": 88,
+          "low": 88,
+          "high": 88
+        }
+      }
+    }
+  ]
+}
