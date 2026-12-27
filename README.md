@@ -85,10 +85,10 @@ People who ask their system for less motion get a short fade.
 | Option                                             | Default      |                                                                     |
 | -------------------------------------------------- | ------------ | ------------------------------------------------------------------- |
 | `gallery`                                          |              | Selector. Pictures inside the same match form one gallery           |
-| `loop`                                             | `true`       |                                                                     |
+| `loop`                                             | `true`       | The first picture follows the last                                  |
 | `preload`                                          | `true`       | Load the pictures on either side                                    |
 | `maxZoom`, `tapZoom`                               | automatic    | Times the fitted size                                               |
-| `swipe`, `dragToClose`, `pinchToClose`, `keyboard` | `true`       |                                                                     |
+| `swipe`, `dragToClose`, `pinchToClose`, `keyboard` | `true`       | Switch a gesture or the keys off                                    |
 | `wheelToZoom`                                      | `true`       | A mouse wheel zooms. Trackpads always move and pinch                |
 | `history`                                          | `false`      | The back button closes the viewer                                   |
 | `imageClick`, `doubleTap`                          | `"zoom"`     | `"zoom"`, `"close"`, `"next"`, `"controls"`, `"none"` or a function |
@@ -99,10 +99,10 @@ People who ask their system for less motion get a short fade.
 
 | Option                                  | Default       |                                                                              |
 | --------------------------------------- | ------------- | ---------------------------------------------------------------------------- |
-| `counter`, `captions`, `arrows`, `zoom` | `true`        |                                                                              |
+| `counter`, `captions`, `arrows`, `zoom` | `true`        | Show each of them, or not                                                    |
 | `share`                                 | touch screens | Uses the share sheet of the device                                           |
-| `download`                              | `false`       |                                                                              |
-| `thumbnails`                            | `false`       |                                                                              |
+| `download`                              | `false`       | Adds a download button                                                       |
+| `thumbnails`                            | `false`       | A strip of every picture in the gallery                                      |
 | `slideshow`                             |               | Milliseconds per picture. Adds a play button                                 |
 | `autoplay`                              | `false`       | Start the slideshow at once                                                  |
 | `hideControlsAfter`                     |               | Milliseconds without movement                                                |
@@ -155,7 +155,7 @@ Chrome and Edge 92, Safari 15.4, Firefox 98, and newer. In older browsers the li
 
 ## Benchmarks
 
-Gzipped script and styles, and main thread work on a processor slowed four times, against five other lightboxes on the same page. The [website](https://unshrink.pulkit.page/#benchmarks) has the charts, and every sample is in [`bench`](bench). `bun run bench` repeats them after `bun install` in that folder.
+Gzipped script and styles, and main thread work on a processor slowed four times, against five other lightboxes on the same page. The [website](https://unshrink.pulkit.page/benchmarks) has the charts, and every sample is in [`bench`](bench). `bun run bench` repeats them after `bun install` in that folder.
 
 ## Development
 

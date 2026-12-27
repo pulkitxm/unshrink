@@ -45,10 +45,13 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")
   });
 }
 
-let gallery: Unshrink = unshrink(".gallery a", { backdrop: "ambient", thumbnails: true });
+let gallery: Unshrink = unshrink("[data-demo] .gallery a", {
+  backdrop: "ambient",
+  thumbnails: true,
+});
 choose("[data-backdrop]", ({ dataset }) => {
   gallery.destroy();
-  gallery = unshrink(".gallery a", {
+  gallery = unshrink("[data-demo] .gallery a", {
     backdrop: dataset.backdrop ?? "dark",
     controlStyle: dataset.backdrop === "glass" ? "glass" : "solid",
     thumbnails: true,
