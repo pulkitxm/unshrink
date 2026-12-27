@@ -556,12 +556,13 @@ export function openSession(
       track = from;
     }
     const start = track;
+    const fastest = Math.abs(current - start) * trackFrequency;
     setTrack(current);
     trackMoving = true;
     showMoving();
     const stop = animate([start], [current], {
       frequency: reduced ? instant : trackFrequency,
-      velocity: [velocity],
+      velocity: [clamp(velocity, -fastest, fastest)],
       parts: [
         { element: strip, property: "transform", css: ([value = 0]) => trackTransform(value) },
       ],

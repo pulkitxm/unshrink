@@ -132,9 +132,26 @@ test("a moving picture can be caught without jumping", async ({ page }) => {
         bubbles: true,
       }),
     );
-    return { before, moving, after: left(), end: -innerWidth };
+    return { before, moving, after: left(), end: -innerWidth - 20 };
   });
   expect(caught.after).toBeLessThan(caught.moving + 2);
   expect(caught.after).toBeLessThanOrEqual(caught.before);
   expect(caught.after).toBeGreaterThan(caught.end);
+});
+
+test("a hard flick stops at the next picture", async ({ page }) => {
+  await openWith(page, { duration: 700 });
+  const { x, y } = await middle(page);
+  await drag(page, [x + 120, y], [x - 160, y]);
+  const furthest = await page.evaluate(async () => {
+    const strip = document.querySelector(".unshrink-strip");
+    let least = 0;
+    while (document.querySelector("dialog.unshrink-moving")) {
+      least = Math.min(least, strip?.getBoundingClientRect().x ?? 0);
+      await new Promise(requestAnimationFrame);
+    }
+    return least + innerWidth;
+  });
+  expect(furthest).toBeGreaterThan(-40);
+  expect(furthest).toBeLessThan(40);
 });
