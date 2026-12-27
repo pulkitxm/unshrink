@@ -247,3 +247,28 @@ test("the back button closes the viewer when history is on", async ({ page }) =>
   await closed(page);
   expect(page.url()).toContain("/demo/");
 });
+
+test("closing with Escape leaves no focus ring after a click", async ({ page, browserName }) => {
+  await openDemo(page);
+  await openGrid(page, 1);
+  await page.keyboard.press("Escape");
+  await closed(page);
+  expect(await page.evaluate(() => document.querySelector("a:focus-visible") === null)).toBe(true);
+  if (browserName !== "webkit") {
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#grid a").nth(2)).toBeFocused();
+  }
+});
+
+test("a picture opened with the keyboard gets its focus ring back", async ({ page }) => {
+  await openDemo(page);
+  const link = page.locator("#grid a").nth(1);
+  await page.keyboard.press("Tab");
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await settled(page);
+  await page.keyboard.press("Escape");
+  await closed(page);
+  await expect(link).toBeFocused();
+  expect(await link.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
+});
