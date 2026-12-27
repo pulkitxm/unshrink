@@ -1,6 +1,6 @@
 # unshrink
 
-A tiny image lightbox where the picture on the page grows into the viewer.
+A tiny image lightbox where the picture on the page grows into the viewer. [Try it on the website.](https://unshrink.pulkit.page)
 
 - The picture itself leaves its place, opens to its full shape, and goes back where it came from. Square crops, rounded corners and circles included.
 - Under 1 KB before anyone touches an image. The viewer (13 KB) loads when someone hovers, touches or focuses one.
@@ -152,6 +152,10 @@ On touch screens the controls move to the bottom, within reach of a thumb.
 ## Browsers
 
 Chrome and Edge 92, Safari 15.4, Firefox 98, and newer. In older browsers the link simply opens the image.
+
+## Benchmarks
+
+Gzipped script and styles, and main thread work on a processor slowed four times, against five other lightboxes on the same page. The [website](https://unshrink.pulkit.page/#benchmarks) has the charts, and every sample is in [`bench`](bench). `bun run bench` repeats them after `bun install` in that folder.
 
 ## Development
 
