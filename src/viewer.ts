@@ -1,19 +1,9 @@
 import { button, type Controls, createControls, element, labelsFor } from "./controls.ts";
-import type { Extras } from "./extras.ts";
 import { type Crop, clamp, fit, measure, type Point, rubberClamp, type Size } from "./geometry.ts";
-import { bindGestures, type Surface } from "./gestures.ts";
+import type { Surface } from "./gestures.ts";
 import { toItems } from "./items.ts";
-import { animate, type MotionPart } from "./motion.ts";
-import {
-  clipPath,
-  cropPose,
-  fromValues,
-  isCropped,
-  type Pose,
-  rest,
-  toValues,
-  zoomAround,
-} from "./pose.ts";
+import { animate, type Part } from "./motion.ts";
+import { clipPath, cropPose, isCropped, mix, type Pose, rest, zoomAround } from "./pose.ts";
 import { injectStyles } from "./styles.ts";
 import type { Action, Item, Options, Padding, Unshrink } from "./types.ts";
 
@@ -46,7 +36,6 @@ export interface Session {
 interface SessionEvents {
   onChange: () => void;
   onFinish: () => void;
-  loadExtras: () => Promise<typeof import("./extras.ts")>;
 }
 
 const defaultGap = 24;
@@ -60,6 +49,7 @@ const instant = 1e6;
 const trackFrequency = 17;
 const zoomFrequency = 20;
 const settleFrequency = 22;
+const cropSteps = 6;
 
 function defaultPadding(width: number, height: number): Padding {
   const value = Math.min(width, height) >= roomySize ? roomyPadding : 0;
@@ -68,8 +58,8 @@ function defaultPadding(width: number, height: number): Padding {
 
 function wantsExtras(options: Options): boolean {
   return Boolean(
-    options.backdrop === "ambient" ||
-      options.controlStyle === "glass" ||
+    presets.indexOf(options.backdrop ?? "") > 0 ||
+      (options.controlStyle ?? "solid") !== "solid" ||
       options.thumbnails ||
       options.slideshow ||
       options.autoplay ||
@@ -88,8 +78,18 @@ function wait(milliseconds: number): Promise<void> {
   });
 }
 
-export function prepare(): void {
+let gestures: Promise<typeof import("./gestures.ts") | undefined> | undefined;
+let extrasModule: typeof import("./extras.ts") | undefined;
+
+export async function prepare(options: Options): Promise<void> {
   injectStyles();
+  gestures ??= import("./gestures.ts").catch(() => {
+    gestures = undefined;
+    return undefined;
+  });
+  if (wantsExtras(options)) {
+    extrasModule ??= await import("./extras.ts").catch(() => undefined);
+  }
 }
 
 export function openSession(
@@ -125,9 +125,9 @@ export function openSession(
   const home = (changes?: Partial<Pose>): Pose => rest({ radius, ...changes });
   let current = start;
   let track = start;
-  let viewport: Size = { width: 0, height: 0 };
+  const { clientWidth, clientHeight } = document.documentElement;
+  let viewport: Size = { width: clientWidth, height: clientHeight };
   let stopTrack = (): number => track;
-  let extras: Extras | undefined;
   let restoreThumb = (): void => {};
   let closing = false;
   let finished = false;
@@ -400,51 +400,38 @@ export function openSession(
   ): void {
     const { frame } = slide;
     const from = slide.stop();
-    const carried = slide.speed;
+    const carried = speed ?? slide.speed;
     slide.speed = {};
-    const parts: MotionPart[] = [
-      { element: frame, property: "transform", css: (values) => transformOf(fromValues(values)) },
-      {
-        element: frame,
-        property: "opacity",
-        css: (values) => String(clamp(fromValues(values).opacity, 0, 1)),
-      },
-    ];
-    if (slide.position === current) {
-      parts.push({
-        element: backdrop,
-        property: "opacity",
-        css: (values) => String(clamp(fromValues(values).backdrop, 0, 1)),
-      });
+    const between = (steps: number, frameAt: (pose: Pose) => Keyframe): Keyframe[] =>
+      Array.from({ length: steps + 1 }, (_, index) => frameAt(mix(from, target, index / steps)));
+    const parts: Part[] = [[frame, between(1, (pose) => ({ transform: transformOf(pose) }))]];
+    if (from.opacity !== target.opacity) {
+      parts.push([frame, between(1, ({ opacity }) => ({ opacity }))]);
+    }
+    if (from.backdrop !== target.backdrop && slide.position === current) {
+      parts.push([backdrop, between(1, (pose) => ({ opacity: pose.backdrop }))]);
     }
     if (isCropped(from) || isCropped(target)) {
-      parts.push({
-        element: frame,
-        property: "clipPath",
-        css: (values) => clipPath(fromValues(values)),
-      });
+      parts.push([frame, between(cropSteps, (pose) => ({ clipPath: clipPath(pose) }))]);
     }
+    const x = target.x - from.x;
+    const y = target.y - from.y;
+    const along = (x * (carried.x ?? 0) + y * (carried.y ?? 0)) / (x * x + y * y || 1);
     slide.pose = target;
     paint(slide);
     slideMoving = true;
     showMoving();
-    const stop = animate(toValues(from), toValues(target), {
-      frequency: pace,
-      bounce: springiness,
-      velocity: toValues(speed ?? carried),
-      parts,
-      onRest: () => {
-        slide.stop = () => slide.pose;
-        slideMoving = false;
-        showMoving();
-        sharpen(slide);
-        onRest?.();
-      },
+    const stop = animate(parts, pace, along, springiness, () => {
+      slide.stop = () => slide.pose;
+      slideMoving = false;
+      showMoving();
+      sharpen(slide);
+      onRest?.();
     });
     slide.stop = () => {
-      const { values, velocity } = stop();
-      slide.pose = fromValues(values);
-      slide.speed = fromValues(velocity);
+      const motion = stop();
+      slide.pose = mix(from, target, motion.progress);
+      slide.speed = { x: x * motion.speed, y: y * motion.speed };
       slide.stop = () => {
         slide.speed = {};
         return slide.pose;
@@ -556,27 +543,26 @@ export function openSession(
       track = from;
     }
     const start = track;
-    const fastest = Math.abs(current - start) * trackFrequency;
+    const distance = current - start;
     setTrack(current);
     trackMoving = true;
     showMoving();
-    const stop = animate([start], [current], {
-      frequency: reduced ? instant : trackFrequency,
-      velocity: [clamp(velocity, -fastest, fastest)],
-      parts: [
-        { element: strip, property: "transform", css: ([value = 0]) => trackTransform(value) },
-      ],
-      onRest: () => {
+    const stop = animate(
+      [[strip, [start, current].map((value) => ({ transform: trackTransform(value) }))]],
+      reduced ? instant : trackFrequency,
+      velocity / (distance || 1),
+      0,
+      () => {
         stopTrack = () => track;
         trackMoving = false;
         showMoving();
         prune();
       },
-    });
+    );
     stopTrack = () => {
       stopTrack = () => track;
       trackMoving = false;
-      setTrack(stop().values[0] ?? current);
+      setTrack(start + distance * stop().progress);
       return track;
     };
   };
@@ -624,6 +610,7 @@ export function openSession(
     }
     opened();
     unbind();
+    document.removeEventListener("keydown", onKey);
     extras?.destroy();
     resizes.disconnect();
     removeEventListener("popstate", onPopState);
@@ -709,6 +696,36 @@ export function openSession(
     },
   };
 
+  const onKey = (event: KeyboardEvent): void => {
+    const { key, target } = event;
+    const inside = (selector: string): boolean =>
+      target instanceof Element && target.closest(selector) !== null;
+    if (event.metaKey || event.ctrlKey || event.altKey || closing || inside(".unshrink-content")) {
+      return;
+    }
+    const { pose } = active();
+    if (key === "ArrowLeft" || key === "PageUp") {
+      move(-1);
+    } else if (key === "ArrowRight" || key === "PageDown") {
+      move(1);
+    } else if (key === "ArrowUp" || key === "ArrowDown") {
+      if (pose.scale > 1.01) {
+        settle(active(), bounded({ ...pose, y: pose.y + (key === "ArrowUp" ? 120 : -120) }));
+      }
+    } else if (key === "+" || key === "=") {
+      zoomTo(pose.scale * 1.5);
+    } else if (key === "-") {
+      zoomTo(pose.scale / 1.5);
+    } else if (key === "0") {
+      zoomTo(1);
+    } else if (key === "z") {
+      act("zoom", { x: 0, y: 0 });
+    } else if (key !== "Home" && key !== "End" && (key !== " " || inside("button,a"))) {
+      return;
+    }
+    event.preventDefault();
+  };
+
   const resize = (): void => {
     const { clientWidth: width, clientHeight: height } = dialog;
     if (closing || (width === viewport.width && height === viewport.height)) {
@@ -726,6 +743,7 @@ export function openSession(
     opened();
   };
 
+  let unbind = (): void => {};
   let inHistory = false;
   const onPopState = (): void => {
     inHistory = false;
@@ -733,38 +751,36 @@ export function openSession(
   };
 
   const controls: Controls = createControls(viewer, options, count);
-  const unbind = bindGestures(surface, options);
   const resizes = new ResizeObserver(resize);
   dialog.append(backdrop, stage, element("busy"), controls.root);
-  if (wantsExtras(options)) {
-    events.loadExtras().then(({ createExtras }) => {
-      if (!finished) {
-        const { root, tools } = controls;
-        extras = createExtras({
-          viewer,
-          dialog,
-          backdrop,
-          root,
-          tools,
-          items,
-          options,
-          labels,
-          button,
-        });
-        extras.update(wrap(current));
-      }
-    });
-  }
+  const extras = wantsExtras(options)
+    ? extrasModule?.createExtras({
+        viewer,
+        dialog,
+        backdrop,
+        root: controls.root,
+        tools: controls.tools,
+        items,
+        options,
+        labels,
+        button,
+        injectStyles,
+      })
+    : undefined;
+  gestures?.then((loaded) => {
+    if (loaded && !finished) {
+      unbind = loaded.bindGestures(surface, options);
+    }
+  });
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     close();
   });
   dialog.addEventListener("close", finish);
+  if (options.keyboard !== false) {
+    document.addEventListener("keydown", onKey);
+  }
   const fromKeyboard = Boolean(document.activeElement?.matches(":focus-visible"));
-  document.body.append(dialog);
-  dialog.showModal();
-  dialog.focus({ preventScroll: true });
-  viewport = { width: dialog.clientWidth, height: dialog.clientHeight };
   if (options.history) {
     history.pushState(history.state, "");
     inHistory = true;
@@ -776,8 +792,11 @@ export function openSession(
     setTrack(current);
     const slide = createSlide(current);
     controls.update(slide.item, wrap(current));
-    slide.pose = rest({ opacity: 0, backdrop: 0 });
+    extras?.update(wrap(current));
+    slide.pose =
+      heroPose(slide, crop) ?? rest({ scale: reduced ? 1 : 0.94, backdrop: 0, opacity: 0 });
     paint(slide);
+    flag("on", true);
     const placeholder = slide.frame.querySelector("img");
     load(slide);
     if (placeholder && !placeholder.complete) {
@@ -786,11 +805,10 @@ export function openSession(
     if (closing) {
       return;
     }
-    slide.pose =
-      heroPose(slide, crop) ?? rest({ scale: reduced ? 1 : 0.94, backdrop: 0, opacity: 0 });
-    paint(slide);
     conceal();
-    flag("on", true);
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.focus({ preventScroll: true });
     settle(slide, home(), {}, frequency, opened, spring);
     await settledOpen;
     if (!closing) {

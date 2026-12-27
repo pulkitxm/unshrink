@@ -28,7 +28,9 @@ test("nothing but the click handler loads before someone shows interest", async 
   expect(scripts).toEqual(["/dist/unshrink.js"]);
   expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
   await page.locator("#grid a").first().dispatchEvent("pointerover");
-  await expect.poll(() => scripts).toEqual(["/dist/unshrink.js", "/dist/viewer.js"]);
+  await expect
+    .poll(() => scripts)
+    .toEqual(["/dist/unshrink.js", "/dist/viewer.js", "/dist/gestures.js"]);
 });
 
 test("an open viewer runs no animation while nothing moves", async ({ page }) => {

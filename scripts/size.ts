@@ -1,7 +1,12 @@
 import { gzipSync } from "node:zlib";
 import { Glob } from "bun";
 
-const limits: Record<string, number> = { unshrink: 1100, viewer: 13_000, extras: 3000 };
+const limits: Record<string, number> = {
+  unshrink: 1100,
+  viewer: 9100,
+  gestures: 5000,
+  extras: 3000,
+};
 let failed = false;
 for (const file of [...new Glob("*.js").scanSync("dist")].sort()) {
   const bytes = await Bun.file(`dist/${file}`).bytes();
