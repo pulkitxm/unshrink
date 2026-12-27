@@ -3,8 +3,8 @@ const css = `
 .unshrink::backdrop{background:none}
 .unshrink *{box-sizing:border-box}
 .unshrink-bg{position:absolute;inset:0;overflow:hidden;background:var(--unshrink-background,#0b0b0c);opacity:0}
-.unshrink-stage{position:absolute;inset:0;overflow:hidden}
-.unshrink-strip{position:absolute;inset:0}
+.unshrink-stage,.unshrink-strip{position:absolute;inset:0}
+.unshrink-stage{overflow:hidden}
 .unshrink-frame{position:absolute;transform-origin:50% 50%;cursor:zoom-in}
 .unshrink-held .unshrink-strip,.unshrink-held .unshrink-frame{will-change:transform}
 .unshrink-zoomed .unshrink-frame{cursor:grab}
@@ -14,9 +14,8 @@ const css = `
 .unshrink-content>*{width:100%;height:100%}
 .unshrink-error{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
 .unshrink-ui{position:absolute;inset:0;padding-bottom:env(safe-area-inset-bottom);pointer-events:none;transition:opacity .2s;animation:unshrink-show .2s}
-.unshrink:not(.unshrink-on) .unshrink-ui{opacity:0}
-.unshrink-on.unshrink-bare .unshrink-ui,.unshrink-on.unshrink-idle .unshrink-ui,.unshrink-on.unshrink-dragging .unshrink-ui{opacity:0}
-.unshrink button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--unshrink-control,rgb(20 20 22/.6));color:inherit;cursor:pointer;touch-action:manipulation;transition:background .15s,opacity .15s,transform .15s;-webkit-tap-highlight-color:transparent}
+.unshrink:not(.unshrink-on) .unshrink-ui,.unshrink-bare .unshrink-ui,.unshrink-idle .unshrink-ui,.unshrink-dragging .unshrink-ui{opacity:0}
+.unshrink button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--unshrink-control,rgb(20 20 22/.6));color:inherit;cursor:pointer;touch-action:manipulation;transition:background .15s,opacity .15s,transform .15s}
 .unshrink-on:not(.unshrink-bare) button{pointer-events:auto}
 .unshrink button:active{transform:scale(.92)}
 .unshrink button:focus-visible{outline:2px solid currentColor;outline-offset:2px}

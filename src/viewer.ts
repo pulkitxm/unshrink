@@ -52,9 +52,12 @@ const zoomFrequency = 20;
 const settleFrequency = 22;
 const cropSteps = 6;
 
-function defaultPadding(width: number, height: number): Padding {
-  const value = Math.min(width, height) >= roomySize ? roomyPadding : 0;
+function evenPadding(value: number): Padding {
   return { top: value, right: value, bottom: value, left: value };
+}
+
+function defaultPadding(width: number, height: number): Padding {
+  return evenPadding(Math.min(width, height) >= roomySize ? roomyPadding : 0);
 }
 
 function wantsExtras(options: Options): boolean {
@@ -190,9 +193,7 @@ export function openSession(
   const layout = (slide: Slide): void => {
     const { width, height } = viewport;
     const edges =
-      typeof padding === "number"
-        ? { top: padding, right: padding, bottom: padding, left: padding }
-        : { ...padding(width, height) };
+      typeof padding === "number" ? evenPadding(padding) : { ...padding(width, height) };
     if (options.thumbnails && count > 1) {
       const room = touch ? 144 : 92;
       const safe = Number.parseFloat(getComputedStyle(controls.root).paddingBottom) || 0;
@@ -232,8 +233,7 @@ export function openSession(
   const adopt = (slide: Slide): void => {
     const { item, natural, image } = slide;
     const measured = { width: image?.naturalWidth ?? 0, height: image?.naturalHeight ?? 0 };
-    const declared = item.width && item.height ? { width: item.width, height: item.height } : null;
-    const actual = item.srcset && declared ? declared : measured;
+    const actual = item.srcset && item.width && item.height ? naturalOf(item) : measured;
     if (!(actual.width && actual.height) || closing) {
       return;
     }
@@ -400,7 +400,6 @@ export function openSession(
 
   const conceal = (): void => {
     restoreThumb();
-    restoreThumb = () => {};
     const { thumb } = itemAt(current);
     if (!morphs || !(thumb instanceof HTMLElement || thumb instanceof SVGElement)) {
       return;
@@ -409,6 +408,7 @@ export function openSession(
     thumb.style.transition = "none";
     thumb.style.visibility = "hidden";
     restoreThumb = () => {
+      restoreThumb = () => {};
       thumb.style.visibility = visibility;
       thumb.getBoundingClientRect();
       thumb.style.transition = transition;
@@ -681,7 +681,6 @@ export function openSession(
     const target = heroPose(slide, thumbCrop(slide.item));
     if (!target) {
       restoreThumb();
-      restoreThumb = () => {};
     }
     settle(slide, target ?? away, target ? speed : {}, frequency, finish);
   };
@@ -760,7 +759,7 @@ export function openSession(
       return;
     }
     viewport = { width, height };
-    setTrack(stopTrack());
+    stopTrack();
     setTrack(current);
     for (const slide of slides.values()) {
       slide.stop();
