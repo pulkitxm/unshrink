@@ -155,7 +155,7 @@ Chrome and Edge 92, Safari 15.4, Firefox 98, and newer. In older browsers the li
 
 ## Benchmarks
 
-Gzipped script and styles, and main thread work on a processor slowed four times, against five other lightboxes on the same page. The [website](https://unshrink.pulkit.page/benchmarks/) has the charts, and every sample is in [`bench`](bench). `bun run bench` repeats them after `bun install` in that folder.
+Gzipped script and styles, and main thread work on a processor slowed four times, against five other lightboxes on the same page. The [website](https://unshrink.pulkit.page/benchmarks) has the charts, and every sample is in [`bench`](bench). `bun run bench` repeats them after `bun install` in that folder.
 
 ## Development
 

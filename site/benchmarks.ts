@@ -15,7 +15,7 @@ export async function benchmarks(): Promise<Page> {
     ["Where others are ahead", trails],
   ] as const;
   return {
-    path: "/benchmarks/",
+    path: "/benchmarks",
     title: "unshrink benchmarks: size and speed next to other lightboxes",
     description: `Download size and main thread work of ${amount} image lightboxes on the same page, with every raw sample.`,
     body: `<section class="wrap page-head">

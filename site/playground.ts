@@ -95,7 +95,7 @@ function control(field: Field): string {
 }
 
 export const playground: Page = {
-  path: "/playground/",
+  path: "/playground",
   title: "unshrink playground: try every option live",
   description:
     "Change the backdrop, buttons, movement and click actions of unshrink, try them on a live gallery and copy the code.",
