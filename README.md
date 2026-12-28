@@ -3,7 +3,7 @@
 A tiny image lightbox where the picture on the page grows into the viewer. [Try it on the website.](https://unshrink.pulkit.page)
 
 - The picture itself leaves its place, opens to its full shape, and goes back where it came from. Square crops, rounded corners and circles included.
-- Under 1 KB before anyone touches an image. The viewer (9 KB) loads when someone hovers, touches or focuses one, and its gestures (4 KB) follow.
+- 1.4 KB on your page before anyone touches an image. The viewer (9 KB) loads when someone hovers, touches or focuses one, and its gestures (4 KB) follow.
 - No dependencies and no stylesheet to add.
 - Swipe, pinch, double tap, one-finger zoom, pull to close, wheel, trackpad and keyboard.
 - You can grab, reverse or close the picture in the middle of any movement.
