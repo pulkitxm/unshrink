@@ -1,6 +1,6 @@
 {
   "name": "unshrink",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A tiny image lightbox where the picture on the page grows into the viewer. Pinch, swipe, drag, zoom. No dependencies, no stylesheet.",
   "license": "MIT",
   "author": "Pulkit",

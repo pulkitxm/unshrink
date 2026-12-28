@@ -26,20 +26,16 @@ const resting: Pose = {
   opacity: 1,
 };
 
-const channels = Object.keys(resting) as (keyof Pose)[];
-
 export function rest(changes: Partial<Pose> = {}): Pose {
   return { ...resting, ...changes };
 }
 
-export function toValues(pose: Partial<Pose>): number[] {
-  return channels.map((channel) => pose[channel] ?? 0);
-}
-
-export function fromValues(values: readonly number[]): Pose {
-  return Object.fromEntries(
-    channels.map((channel, index) => [channel, values[index]]),
-  ) as unknown as Pose;
+export function mix(from: Pose, to: Pose, progress: number): Pose {
+  const pose = { ...to };
+  for (const channel of Object.keys(to) as (keyof Pose)[]) {
+    pose[channel] = from[channel] + (to[channel] - from[channel]) * progress;
+  }
+  return pose;
 }
 
 export function cropPose({ frame, visible, radius }: Crop, size: Size, center: Point): Pose {

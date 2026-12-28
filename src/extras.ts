@@ -1,4 +1,5 @@
 import type { button as createButton } from "./controls.ts";
+import { looks } from "./looks.ts";
 import type { Item, Labels, Options, Unshrink } from "./types.ts";
 
 export interface ExtrasContext {
@@ -11,6 +12,7 @@ export interface ExtrasContext {
   options: Options;
   labels: Labels;
   button: typeof createButton;
+  injectStyles: (css: string) => void;
 }
 
 export interface Extras {
@@ -166,6 +168,7 @@ function hideWhenIdle(dialog: HTMLDialogElement, delay: number): Extras {
 
 export function createExtras(context: ExtrasContext): Extras {
   const { options, dialog, items } = context;
+  context.injectStyles(looks);
   const parts: Extras[] = [];
   const idle = (): void => {};
   if (options.controlStyle === "glass") {

@@ -18,15 +18,20 @@ type Core = typeof import("./viewer.ts");
 const intents = ["pointerover", "touchstart", "focusin"];
 let core: Promise<Core> | undefined;
 
-function loadCore(): Promise<Core> {
-  core ??= import("./viewer.ts").then((loaded) => {
-    loaded.prepare();
+async function loadCore(options: Options): Promise<Core> {
+  core ??= import("./viewer.ts");
+  try {
+    const loaded = await core;
+    await loaded.prepare(
+      options,
+      () => import("./gestures.ts"),
+      () => import("./extras.ts"),
+    );
     return loaded;
-  });
-  core.catch(() => {
+  } catch (error) {
     core = undefined;
-  });
-  return core;
+    throw error;
+  }
 }
 
 function isPlainClick(event: MouseEvent): boolean {
@@ -62,13 +67,12 @@ export function unshrink(target: Target, options: Options = {}): Unshrink {
     opening = true;
     cancelled = false;
     try {
-      const { openSession } = await loadCore();
+      const { openSession } = await loadCore(options);
       if (cancelled) {
         return;
       }
       count = all.length;
       session = openSession(viewer, all, index, options, {
-        loadExtras: () => import("./extras.ts"),
         onChange: () => options.onChange?.(viewer),
         onFinish: () => {
           session = undefined;
@@ -144,7 +148,7 @@ export function unshrink(target: Target, options: Options = {}): Unshrink {
   const onIntent = ({ target: node }: Event): void => {
     if (find(node)) {
       forget();
-      loadCore().catch(() => {});
+      loadCore(options).catch(() => {});
     }
   };
   const forget = (): void => {

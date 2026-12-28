@@ -1,105 +1,50 @@
 import { clamp } from "./geometry.ts";
 
-export interface MotionPart {
-  element: HTMLElement;
-  property: "transform" | "clipPath" | "opacity";
-  css: (values: readonly number[]) => string;
+export interface Motion {
+  progress: number;
+  speed: number;
 }
 
-export interface MotionOptions {
-  frequency: number;
-  bounce?: number;
-  velocity?: readonly number[];
-  parts: readonly MotionPart[];
-  onRest?: () => void;
-}
+export type Part = [Element, Keyframe[]];
 
-export interface Stopped {
-  values: number[];
-  velocity: number[];
-}
-
-const sampleTime = 1000 / 60;
-const maxSamples = 90;
-const criticalRest = 10;
-const bouncyRest = 7.6;
-
-export function springAt(
-  from: number,
-  to: number,
-  velocity: number,
-  frequency: number,
-  seconds: number,
-  bounce = 0,
-): number {
-  const distance = from - to;
-  if (bounce <= 0) {
-    return (
-      to + (distance + (velocity + frequency * distance) * seconds) * Math.exp(-frequency * seconds)
-    );
-  }
-  const damping = 1 - bounce;
-  const decay = damping * frequency;
-  const turn = frequency * Math.sqrt(1 - damping * damping);
-  return (
-    to +
-    Math.exp(-decay * seconds) *
-      (distance * Math.cos(turn * seconds) +
-        ((velocity + decay * distance) / turn) * Math.sin(turn * seconds))
-  );
-}
-
-export function restTime(frequency: number, bounce = 0): number {
-  return (1000 * (bounce > 0 ? bouncyRest / (1 - bounce) : criticalRest)) / frequency;
-}
+const span = 7000;
+const leadIn = 0.225;
+const firstLift = 0.15;
 
 export function animate(
-  from: readonly number[],
-  to: readonly number[],
-  { frequency, bounce = 0, velocity = [], parts, onRest }: MotionOptions,
-): () => Stopped {
-  const duration = restTime(frequency, bounce);
-  const valuesAt = (time: number): number[] =>
-    time >= duration
-      ? [...to]
-      : from.map((value, index) =>
-          springAt(value, to[index] ?? value, velocity[index] ?? 0, frequency, time / 1000, bounce),
-        );
-  const count = clamp(Math.ceil(duration / sampleTime), 1, maxSamples);
-  const samples = Array.from({ length: count + 1 }, (_, index) =>
-    valuesAt((duration * index) / count),
-  );
-  const running: Animation[] = [];
-  let done = false;
-  if (duration > sampleTime) {
-    for (const { element, property, css } of parts) {
-      const frames = samples.map(css);
-      if (frames.some((frame) => frame !== frames[0])) {
-        running.push(element.animate({ [property]: frames }, duration));
-      }
-    }
-  }
-  const finish = (): void => {
-    if (!done) {
-      done = true;
-      onRest?.();
-    }
-  };
+  parts: readonly Part[],
+  frequency: number,
+  speed: number,
+  bounce: number,
+  onRest: () => void,
+): () => Motion {
+  const duration = (span / frequency) * (1 + bounce);
+  const lift = clamp(firstLift + (leadIn * speed * duration) / 1000, -1, 1);
+  const easing = `cubic-bezier(${leadIn},${lift},${0.15 + bounce / 3},${1 + bounce * 1.3})`;
+  const running = parts.map(([element, frames]) => element.animate(frames, { duration, easing }));
   const [clock] = running;
+  const progress = (): number => clock?.effect?.getComputedTiming().progress ?? 1;
   if (clock) {
-    clock.onfinish = finish;
+    clock.onfinish = onRest;
   } else {
-    queueMicrotask(finish);
+    queueMicrotask(onRest);
   }
   return () => {
-    const started = Number(clock?.startTime ?? performance.now());
-    const time = done || !clock ? duration : Math.max(0, performance.now() - started);
-    done = true;
+    let at = clock ? 0 : 1;
+    let ahead = at;
+    if (clock) {
+      clock.onfinish = null;
+      if (clock.startTime !== null) {
+        const now = performance.now() - Number(clock.startTime);
+        clock.currentTime = now;
+        at = progress();
+        clock.currentTime = now + 1;
+        ahead = progress();
+      }
+    }
     for (const animation of running) {
       animation.cancel();
     }
-    const values = valuesAt(time);
-    const ahead = valuesAt(time + 1);
-    return { values, velocity: values.map((value, i) => ((ahead[i] ?? value) - value) * 1000) };
+    return { progress: at, speed: (ahead - at) * 1000 };
   };
 }

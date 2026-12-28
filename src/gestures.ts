@@ -47,19 +47,19 @@ const panFrequency = 6;
 const closeScale = 0.8;
 
 export function bindGestures(surface: Surface, options: Options): () => void {
-  const { dialog, stage, count } = surface;
+  const { stage, count } = surface;
   const {
     dragToClose = true,
     pinchToClose = true,
     wheelToZoom = true,
-    keyboard = true,
     imageClick = "zoom",
     backdropClick = "close",
     tap: tapAction = "controls",
     doubleTap = "zoom",
   } = options;
   const swipes = count > 1 && options.swipe !== false;
-  const { signal, abort } = controller();
+  const source = new AbortController();
+  const { signal } = source;
   const pointers = new Map<number, Point>();
   let mode: Mode | undefined;
   let base = rest();
@@ -176,6 +176,7 @@ export function bindGestures(surface: Surface, options: Options): () => void {
     stopWheel();
     surface.halt();
     surface.flag("moving", true);
+    surface.flag("held", true);
     if (pointers.size === 2) {
       clearTimeout(tapTimer);
       quick = false;
@@ -375,60 +376,14 @@ export function bindGestures(surface: Surface, options: Options): () => void {
     signal,
   );
 
-  const onKey = (event: KeyboardEvent): void => {
-    if (event.metaKey || event.ctrlKey || event.altKey || surface.isClosing()) {
-      return;
-    }
-    const target = event.target instanceof Element ? event.target : dialog;
-    if (target.closest(".unshrink-content")) {
-      return;
-    }
-    const pose = surface.pose();
-    const pan = (y: number): void => {
-      if (pose.scale > zoomedScale) {
-        surface.settle(surface.bounded({ ...pose, y: pose.y + y }));
-      }
-    };
-    const actions: Record<string, () => void> = {
-      ArrowLeft: () => surface.move(-1),
-      ArrowRight: () => surface.move(1),
-      ArrowUp: () => pan(120),
-      ArrowDown: () => pan(-120),
-      "+": () => surface.zoomTo(pose.scale * 1.5),
-      "=": () => surface.zoomTo(pose.scale * 1.5),
-      "-": () => surface.zoomTo(pose.scale / 1.5),
-      "0": () => surface.zoomTo(1),
-      z: () => surface.act("zoom", { x: 0, y: 0 }),
-      PageUp: () => surface.move(-1),
-      PageDown: () => surface.move(1),
-      Home: () => {},
-      End: () => {},
-    };
-    const action = actions[event.key];
-    if (action) {
-      event.preventDefault();
-      action();
-    } else if (event.key === " " && !target.closest("button,a")) {
-      event.preventDefault();
-    }
-  };
-
   stage.addEventListener("pointerdown", onDown, { signal });
   stage.addEventListener("pointermove", onMove, { signal });
   stage.addEventListener("pointerup", onUp, { signal });
   stage.addEventListener("pointercancel", onUp, { signal });
   stage.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
-  if (keyboard) {
-    document.addEventListener("keydown", onKey, { signal });
-  }
   return () => {
     clearTimeout(tapTimer);
     stopWheel();
-    abort();
+    source.abort();
   };
-}
-
-function controller(): { signal: AbortSignal; abort: () => void } {
-  const source = new AbortController();
-  return { signal: source.signal, abort: () => source.abort() };
 }

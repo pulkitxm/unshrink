@@ -13,8 +13,16 @@ test("the picture leaves its place on the page and returns to it", async ({ page
         const look = (): void => {
           const frame = document.querySelector<HTMLElement>(".unshrink-frame");
           if (document.querySelector("dialog.unshrink-on") && frame) {
+            const flight = frame.getAnimations();
+            for (const animation of flight) {
+              animation.pause();
+              animation.currentTime = 0;
+            }
             const { x, y, width, height } = frame.getBoundingClientRect();
             done({ x, y, width, height, clip: getComputedStyle(frame).clipPath });
+            for (const animation of flight) {
+              animation.play();
+            }
           } else {
             setTimeout(look);
           }
@@ -24,8 +32,8 @@ test("the picture leaves its place on the page and returns to it", async ({ page
   );
   expect(before).not.toBeNull();
   const start = before ?? first;
-  expect(Math.abs(first.x + first.width / 2 - start.x - start.width / 2)).toBeLessThan(90);
-  expect(first.height).toBeLessThan(start.height * 1.6);
+  expect(Math.abs(first.x + first.width / 2 - start.x - start.width / 2)).toBeLessThan(1.5);
+  expect(Math.abs(first.height - start.height)).toBeLessThan(1.5);
   expect(first.clip).toContain("inset(");
   await expect(thumb).toHaveCSS("visibility", "hidden");
   await settled(page);
