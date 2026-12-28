@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: checks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+      - run: bun install --frozen-lockfile
+      - name: Publish to npm when the version is new
+        run: |
+          version=$(jq -r .version package.json)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if curl -fsS --retry 4 https://registry.npmjs.org/unshrink | jq -e --arg version "$version" '.versions[$version]' > /dev/null; then
+            echo "unshrink $version is already on npm" >> "$GITHUB_STEP_SUMMARY"
+          else
+            npm publish
+            echo "Published unshrink $version" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 \
+            || gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+      - name: Install it from npm
+        run: |
+          mkdir "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer" && npm init -y > /dev/null
+          for _ in $(seq 12); do
+            npm install --prefer-online "unshrink@$VERSION" && break
+            sleep 10
+          done
+          node --input-type=module -e 'import("unshrink").then(({ unshrink }) => { if (typeof unshrink !== "function") process.exit(1); })'
