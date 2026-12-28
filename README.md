@@ -166,6 +166,8 @@ bun run dev
 bun run check
 ```
 
+To release, change the version in `package.json`. Once that reaches `main` and the checks pass, it goes to npm and gets a GitHub release.
+
 ## License
 
 MIT
