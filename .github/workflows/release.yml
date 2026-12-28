@@ -53,8 +53,8 @@ jobs:
       - name: Install it from npm
         run: |
           mkdir "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer" && npm init -y > /dev/null
-          for _ in $(seq 12); do
-            npm install --prefer-online "unshrink@$VERSION" && break
-            sleep 10
+          for _ in $(seq 60); do
+            npm install --silent --prefer-online "unshrink@$VERSION" && break
+            sleep 15
           done
           node --input-type=module -e 'import("unshrink").then(({ unshrink }) => { if (typeof unshrink !== "function") process.exit(1); })'
